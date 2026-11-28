@@ -15,3 +15,4 @@ foreach (['!' => 'sync', '~' => 'park'] as $tag => $expected) {
     }
 }
 
+trigger_error('loader warning', E_USER_WARNING);
