@@ -120,4 +120,4 @@ ATOMS_BASE_URL=http://127.0.0.1:8787 node test/conformance.mjs
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for development guidelines and [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
 
-Atoms is licensed under the [MIT License](LICENSE). License details for the upstream WebAssembly PHP runtime and other third-party components are listed in [`cloudflare/THIRD_PARTY_NOTICES.md`](cloudflare/THIRD_PARTY_NOTICES.md).
+Atoms is licensed under the [MIT License](LICENSE). The interpreter packages include their corresponding sources and build records. See [third-party notices](cloudflare/THIRD_PARTY_NOTICES.md) for upstream licenses and provenance.

@@ -5,6 +5,11 @@ the seven Rust crates, the Cloudflare runtime, and deploy Action use one coordin
 
 ## [Unreleased]
 
+- The Cloudflare Worker packages PHP 8.3, 8.4 and 8.5 from upstream PHP with
+  an Atoms Rust bridge and JavaScript loader. Each interpreter tarball includes
+  its matching sources and build record. `npm ci` verifies all three installed
+  pairs before switching the staged loaders.
+
 ## [0.12.1] - 2026-12-01
 
 - The seven Rust crates now use the same version and release tag as the Atoms
