@@ -75,7 +75,11 @@ them.
 
 ## The Worker side
 
-`npm ci` fetches the pinned PHP interpreters from Playground. The `prepare`
+Use Node 22.15 or later for Worker qualification. The inventory generator
+(`gen-runtime-functions.mjs`), package inspector (`inspect.mjs`) and Worker
+unit tests use the synchronous Wasm loader hook introduced in Node 22.15.
+
+`npm ci` installs the three pinned `@atomsphp/php-wasm-*` interpreters. The `prepare`
 script verifies each Wasm binary and its JavaScript glue, then stages them in
 the gitignored `cloudflare/worker/.php-wasm/`. Each Worker bundle imports the
 pair for its selected PHP version. See `cloudflare/README.md`.
