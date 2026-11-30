@@ -9,7 +9,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+
+USER_AGENT = 'atoms-php-wasm-build/1.0 (+https://github.com/AtomsPHP/atoms)'
 
 RECIPE = Path(__file__).resolve().parent
 COMPILER = json.loads((RECIPE.parent / 'compiler.lock.json').read_text())
@@ -31,7 +33,8 @@ def fetch(cache):
         if not path.exists():
             with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
                 try:
-                    with urlopen(item['source'], timeout=120) as response:
+                    request = Request(item['source'], headers={'User-Agent': USER_AGENT})
+                    with urlopen(request, timeout=120) as response:
                         shutil.copyfileobj(response, temp)
                     temp.flush()
                     verify(Path(temp.name), item['sha256'])
