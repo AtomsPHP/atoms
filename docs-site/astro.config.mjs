@@ -10,7 +10,7 @@ export default defineConfig({
         src: './src/assets/atoms-icon.svg',
       },
       favicon: '/favicon-32.png',
-      description: 'Persistent PHP objects, deployed to your own Cloudflare account.',
+      description: 'Persistent PHP and Rust objects, deployed to your own Cloudflare account.',
       customCss: ['./src/styles/custom.css'],
       head: [
         { tag: 'link', attrs: { rel: 'icon', href: '/atoms-icon.svg', type: 'image/svg+xml' } },
@@ -31,6 +31,7 @@ export default defineConfig({
           { label: 'Overview', slug: 'index' },
           { label: 'Install', slug: 'getting-started/install' },
           { label: 'Laravel quickstart', slug: 'getting-started/laravel' },
+          { label: 'Laravel for Rust quickstart', slug: 'getting-started/laravel-rust' },
           { label: 'Symfony quickstart', slug: 'getting-started/symfony' },
           { label: 'Plain PHP quickstart', slug: 'getting-started/plain-php' },
         ]},
@@ -40,6 +41,7 @@ export default defineConfig({
           { label: 'Adapter contract', slug: 'concepts/adapters' },
         ]},
         { label: 'Writing Atoms', items: [
+          { label: 'Rust Atoms', slug: 'guides/rust-atoms' },
           { label: 'Callbacks', slug: 'guides/callbacks' },
           { label: 'Methods', slug: 'guides/methods' },
           { label: 'Outbound HTTP', slug: 'guides/outbound-http' },
