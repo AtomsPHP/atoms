@@ -33,10 +33,10 @@ Atoms is pre-1.0 and self-hosted: you deploy the Worker runtime to your own Clou
 In a Laravel app, install the packages and scaffold the Worker directory:
 
 ```sh
-composer require atoms/laravel:^0.11
-composer require --dev atoms/cli:^0.11 atoms/phpstan-rules:^0.11 atoms/testing:^0.11
+composer require atoms/laravel:^0.12
+composer require --dev atoms/cli:^0.12 atoms/phpstan-rules:^0.12 atoms/testing:^0.12
 php artisan atoms:install
-npm exec --yes --package=@atomsphp/runtime-cloudflare@0.11.0 -- \
+npm exec --yes --package=@atomsphp/runtime-cloudflare@0.12.0 -- \
   atoms-runtime-cloudflare init atoms-worker
 cd atoms-worker && npm ci && cd ..
 ```

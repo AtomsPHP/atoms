@@ -13,7 +13,7 @@ A working reference implementation lives in [`rust/counter/`](https://github.com
 
 - Rust `1.100.1` via `rustup` with the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`)
 - `atoms-packager` installed on `PATH` (`cargo install --locked atoms-packager`)
-- An `atoms/cli` release with `--rust-bundle` support and an `atoms-worker/` directory scaffolded from a `@atomsphp/runtime-cloudflare` release that includes Rust guest ABI 1 (`atoms-worker/release/rust-abi`)
+- Matching releases of `atoms/cli` and `@atomsphp/runtime-cloudflare`. Version 0.12.0 introduced `--rust-bundle` and Rust guest ABI 1.
 
 ## Project layout and `atom.json`
 

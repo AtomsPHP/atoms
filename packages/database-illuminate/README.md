@@ -9,7 +9,7 @@ application's `composer.json`:
 ```json
 {
     "require": {
-        "atoms/database-illuminate": "^0.11",
+        "atoms/database-illuminate": "^0.12",
         "illuminate/database": "^13.0"
     }
 }
