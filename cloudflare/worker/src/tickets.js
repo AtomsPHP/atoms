@@ -13,7 +13,7 @@
  * the caller could compute itself. `Atoms\Client\Tickets\TicketIssuer` is the
  * reference issuer; the format below is the contract between the two.
  *
- * Wire form — one form, always signed, in every auth posture:
+ * Default wire form, always signed in every auth posture:
  *
  *   v1.<base64url(payload)>.<base64url(HMAC-SHA256 sig)>
  *
@@ -38,18 +38,16 @@
  * with it, and re-issuing would not help it. Deleting the previous secret
  * still invalidates every outstanding ticket signed under it, at once.
  *
- * Everything here is stateless, and so is the whole ticket contract: a
+ * Cryptographic verification here is stateless. A v1
  * ticket is deliberately reusable until it expires, and the short lifetime
  * is the entire defense against a leaked URL (spec §Routing and auth).
  * The `jti` is a per-issue identifier for logs and any future revocation
- * contract; nothing consumes it.
+ * contract; nothing consumes a v1 jti. For opt-in v2/r1 the same field
+ * identifies a durable grant. See docs/ws-ticket-protocol.md.
  */
 
-import { deriveTicketKey } from './derive.js';
+import { deriveResumeKey, deriveTicketKey } from './derive.js';
 import { AtomsError } from './errors.js';
-
-/** Signed-message prefix (`"v1\n" + payloadB64`). */
-const TICKET_SIGNING_PREFIX = 'v1\n';
 
 const encoder = new TextEncoder();
 
@@ -98,22 +96,34 @@ function base64UrlDecode(s) {
  * and keeps a slot per secret precisely so an overlap costs no re-derivation.
  *
  * @param {import('./config.js').AtomsConfig} config with `sharedSecret.ok`
+ * @param {typeof deriveTicketKey} derive
  * @returns {Promise<CryptoKey[]>} non-extractable HMAC-SHA256 keys, current first
  */
-async function ticketKeys(config) {
+async function ticketKeys(config, derive) {
 	// Unreachable past the configuration gate; byte-identical with the other
 	// internal throws (index.js checkAuth, callbacks.js signingKey).
 	if (!config.sharedSecret.ok) {
 		throw new AtomsError('internal', 'ATOMS_SHARED_SECRET is not configured');
 	}
 
-	const keys = [await deriveTicketKey(config.sharedSecret.bytes)];
+	const keys = [await derive(config.sharedSecret.bytes)];
 	const previous = config.sharedSecret.previousBytes;
 	if (previous !== null) {
-		keys.push(await deriveTicketKey(previous));
+		keys.push(await derive(previous));
 	}
 	return keys;
 }
+
+/**
+ * @typedef {object} VerifiedGrant
+ * @property {'admit'|'resume'} mode
+ * @property {string} id
+ * @property {string} binding
+ * @property {number} expiresAt
+ * @property {Record<string,string>} claims
+ * @property {number} [issuedAt] Initial credential only.
+ * @property {number} [admitExpiresAt] Initial credential only.
+ */
 
 /**
  * Verify a presented ticket against the atom it claims to be for. Stateless:
@@ -136,10 +146,11 @@ async function ticketKeys(config) {
  * @param {string} type decoded path segment
  * @param {string} id decoded path segment
  * @param {number} nowMs
- * @returns {Promise<{claims: Record<string, string>, jti: string, exp: number}>}
+ * @param {Headers} headers upgrade headers for the cookie-bound formats
+ * @returns {Promise<{claims: Record<string,string>, jti: string, exp: number, grant?: VerifiedGrant}>}
  * @throws {AtomsError} `ticket_invalid` | `ticket_expired`
  */
-export async function verifyTicket(config, raw, type, id, nowMs) {
+export async function verifyTicket(config, raw, type, id, nowMs, headers) {
 	if (raw.length > config.wsTicketMaxBytes) {
 		throw new AtomsError(
 			'ticket_invalid',
@@ -148,16 +159,17 @@ export async function verifyTicket(config, raw, type, id, nowMs) {
 	}
 
 	const segments = raw.split('.');
-	if (segments[0] !== 'v1' || segments.length !== 3) {
-		throw new AtomsError('ticket_invalid', 'the ticket is not a v1 connection ticket');
+	const version = segments[0];
+	if (!['v1', 'v2', 'r1'].includes(version) || segments.length !== 3) {
+		throw new AtomsError('ticket_invalid', 'the ticket is not a supported connection credential');
 	}
 	const payloadB64 = segments[1];
 
 	const sig = base64UrlDecode(segments[2]);
-	const signed = encoder.encode(TICKET_SIGNING_PREFIX + payloadB64);
+	const signed = encoder.encode(version + '\n' + payloadB64);
 	let ok = false;
 	if (sig !== null) {
-		for (const key of await ticketKeys(config)) {
+		for (const key of await ticketKeys(config, version === 'r1' ? deriveResumeKey : deriveTicketKey)) {
 			if (await crypto.subtle.verify('HMAC', key, sig, signed)) {
 				ok = true;
 				break;
@@ -221,5 +233,56 @@ export async function verifyTicket(config, raw, type, id, nowMs) {
 		}
 	}
 
-	return { claims, jti: payload.jti, exp: payload.exp };
+	const verified = { claims, jti: payload.jti, exp: payload.exp };
+	if (version === 'v1') return verified;
+
+	if (!Number.isSafeInteger(payload.exp) || !/^[0-9a-f]{32}$/.test(payload.jti) ||
+		typeof payload.b !== 'string' || !/^[0-9a-f]{64}$/.test(payload.b)) {
+		throw new AtomsError('ticket_invalid', 'the browser credential is malformed');
+	}
+	await verifyBrowserBinding(headers, config.wsResumeOrigin, payload.b);
+	const common = { id: payload.jti, binding: payload.b, claims };
+
+	if (version === 'r1') {
+		if (rawClaims !== undefined) throw new AtomsError('ticket_invalid', 'a resume credential cannot carry claims');
+		return { ...verified, grant: { ...common, mode: 'resume', expiresAt: payload.exp } };
+	}
+	if (rawClaims == null || !Number.isSafeInteger(payload.iat) || payload.iat < 0 ||
+		payload.iat > nowMs || payload.iat >= payload.exp || !Number.isSafeInteger(payload.rExp) ||
+		payload.rExp < payload.exp) {
+		throw new AtomsError('ticket_invalid', 'the admission credential is malformed');
+	}
+	return {
+		...verified,
+		grant: { ...common, mode: 'admit', expiresAt: payload.rExp, issuedAt: payload.iat, admitExpiresAt: payload.exp },
+	};
+}
+
+/** @param {Headers} headers @param {string} allowedOrigin @param {string} binding */
+async function verifyBrowserBinding(headers, allowedOrigin, binding) {
+	// Match the externally routed app origin, never a forwarded Host header.
+	let origin;
+	try {
+		origin = new URL(allowedOrigin);
+	} catch {
+		throw new AtomsError('ticket_invalid', 'browser resumption is not configured');
+	}
+	const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+	if (origin.origin !== allowedOrigin || headers.get('origin') !== allowedOrigin ||
+		!(origin.protocol === 'https:' || (loopback && origin.protocol === 'http:'))) {
+		throw new AtomsError('ticket_invalid', 'the browser origin is not allowed');
+	}
+
+	const cookies = (headers.get('cookie') ?? '').split(';').map(part => part.trim())
+		.filter(part => part.startsWith('__Host-atoms-resume='));
+	const value = cookies[0]?.slice('__Host-atoms-resume='.length);
+	if (cookies.length === 1 && /^[0-9a-f]{64}$/.test(value)) {
+		const digest = await crypto.subtle.digest('SHA-256', encoder.encode(value));
+		const expected = Uint8Array.from(binding.match(/../g), pair => parseInt(pair, 16));
+		const bytes = new Uint8Array(digest);
+		let diff = 0;
+		for (let i = 0; i < bytes.length; i++) diff |= bytes[i] ^ expected[i];
+		if (diff === 0) return;
+	}
+	throw new AtomsError('ticket_invalid', 'the browser cookie does not match the credential');
 }

@@ -437,3 +437,18 @@ both sides of an actual idle eviction. The alarm and the WebSocket wake
 checks run over the same idle period. Timing and memory numbers refer to
 a single cold activation on local workerd. Wasm sizes refer to the
 uncompressed modules staged for that run.
+
+## Browser refresh and WebSocket resumption
+
+`rust/tests/check.sh` builds the PHP and Rust issuer fixtures, stages both
+guests in one local Worker and runs `browser/resumption.mjs` in Chrome.
+Set `ATOMS_CHROME_BIN` to select a Chromium executable. The test serves
+the page and issuer on loopback and forwards WebSocket upgrades on that
+same origin to workerd.
+
+Each language authorizes two tabs, changes the Atom's SQLite state and
+disables further ticket issuance. The test reloads the browser page after
+ticket expiry and requires the DO construction count to increase. It checks
+the identity, state, channel, new physical connection ID and issuer request
+count. The same run covers copied URLs, admission failure, guest close,
+server-side revocation, duplicate tabs, disconnect grace and destruction.

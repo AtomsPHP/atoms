@@ -149,6 +149,15 @@ async function route(request, env) {
 		if (request.method !== 'DELETE') {
 			return errorResponse('method_not_allowed', 'DELETE /atoms/:type/:id');
 		}
+		if (parts.length === 4 && parts[3] === 'grants') {
+			// A publicly routed same-origin /ws and a proxy-authenticated deployment
+			// must still require a real server credential for grant administration.
+			if (config.bearerAuth === 'disabled') {
+				const denied = await checkAuth(request, { ...config, bearerAuth: 'required' });
+				if (denied) return denied;
+			}
+			return revokeGrant(env, config, url, decodeSeg(parts[1]), decodeSeg(parts[2]));
+		}
 		if (parts.length !== 3) {
 			return errorResponse('invalid_request', 'expected /atoms/:type/:id');
 		}
@@ -396,6 +405,38 @@ async function destroyAtom(env, config, type, id) {
 /**
  * @param {Record<string, any>} env
  * @param {import('./config.js').AtomsConfig} config
+ * @param {URL} url
+ * @param {string} type
+ * @param {string} id
+ */
+async function revokeGrant(env, config, url, type, id) {
+	validateType(type);
+	validateId(id, config);
+	const grantIds = url.searchParams.getAll('grantId');
+	const grantId = grantIds[0];
+	if (grantIds.length !== 1 || !/^[0-9a-f]{32}$/.test(grantId)) {
+		return errorResponse('invalid_request', 'expected one grant ID');
+	}
+	const values = url.searchParams.getAll('admitExpiresAt');
+	const admitExpiresAt = values.length ? Number(values[0]) : undefined;
+	if (admitExpiresAt !== undefined && (values.length !== 1 || !/^\d+$/.test(values[0]) ||
+		!Number.isSafeInteger(admitExpiresAt) || admitExpiresAt <= 0)) {
+		return errorResponse('invalid_request', 'admitExpiresAt must be a positive epoch millisecond timestamp');
+	}
+	const manifestFailure = checkManifest(type);
+	if (manifestFailure) return manifestFailure;
+	const reply = await callDurableObject(env, type, id, { kind: 'revokeGrant', type, id, grantId, admitExpiresAt });
+	if (reply.ok !== true) {
+		const code = reply.error?.code ?? 'internal';
+		return errorResponse(code, code === 'internal' ? 'internal error' : reply.error.message);
+	}
+	if (typeof reply.revoked !== 'boolean') throw new AtomsError('internal', 'invalid grant revocation reply');
+	return json({ revoked: reply.revoked });
+}
+
+/**
+ * @param {Record<string, any>} env
+ * @param {import('./config.js').AtomsConfig} config
  * @param {string} type
  * @param {string} id
  * @returns {Promise<Response>}
@@ -444,13 +485,13 @@ async function wsUpgrade(request, env, config, url, type, id, bearerOk) {
 	//   - ATOMS_BEARER_AUTH=disabled: no credential is required, and a ticket
 	//     that IS presented is fully verified, signature included.
 	const trustedBearer = config.bearerAuth === 'required' && bearerOk;
-	/** @type {{claims: Record<string, string>, jti: string, exp: number}|null} */
+	/** @type {Awaited<ReturnType<typeof verifyTicket>>|null} */
 	let verified = null;
 	if (!trustedBearer) {
 		const tickets = url.searchParams.getAll('ticket');
 		if (tickets.length > 0) {
 			// Last occurrence wins, matching parseWsParams's repeat-key rule.
-			verified = await verifyTicket(config, tickets[tickets.length - 1], type, id, Date.now());
+			verified = await verifyTicket(config, tickets[tickets.length - 1], type, id, Date.now(), request.headers);
 		}
 	}
 
@@ -465,6 +506,10 @@ async function wsUpgrade(request, env, config, url, type, id, bearerOk) {
 	const eligibilityFailure = checkWsEligibility(type);
 	if (eligibilityFailure) return eligibilityFailure;
 
+	const grant = verified?.grant;
+	if (grant?.mode === 'resume' && Array.from(url.searchParams.keys()).some(key => key !== 'ticket')) {
+		return errorResponse('invalid_request', 'a resume request may only carry its credential');
+	}
 	const params = parseWsParams(url, config);
 	// Ticket claims merge OVER the browser's params — server wins — so a
 	// claim like client_id reaches onConnect as an ordinary param the browser
@@ -473,7 +518,7 @@ async function wsUpgrade(request, env, config, url, type, id, bearerOk) {
 	// comes from the query string. Null prototype preserved from both sides.
 	const merged = Object.assign(Object.create(null), params, verified ? verified.claims : {});
 	const channels = parseWsChannels(merged.channels, config);
-	assertWsAcceptBudgets(channels, config);
+	assertWsAcceptBudgets(channels, config, Boolean(grant));
 
 	const ns = env.ATOMS;
 	if (!ns || typeof ns.idFromName !== 'function') {
@@ -481,14 +526,17 @@ async function wsUpgrade(request, env, config, url, type, id, bearerOk) {
 	}
 	const stub = ns.get(ns.idFromName(`${type}\n${id}`));
 
-	// Everything the DO needs that is NOT already on the forwarded Request
-	// (method, headers including Upgrade) crosses in one `call` query key,
-	// which cannot collide with the client's own params — those were
-	// re-encoded inside it, not merged with it. A verified ticket
-	// contributes only its merged claims above; the ticket itself never
-	// crosses to the DO.
-	const call = encodeURIComponent(JSON.stringify({ type, id, params: merged, channels }));
-	return stub.fetch(new Request(`https://atoms.internal/ws?call=${call}`, request));
+	// Only the edge constructs the internal call. For a grant, pass signed
+	// claims separately so the DO can retain the original scope.
+	const call = encodeURIComponent(JSON.stringify({ type, id, params: grant ? params : merged, channels, grant }));
+	// Construct the internal request from scratch. Cookies, bearer tokens and
+	// client-supplied internal headers terminate at the edge.
+	const headers = new Headers({ Upgrade: 'websocket' });
+	if (grant) {
+		headers.set('x-atoms-ws-call', call);
+		return stub.fetch(new Request('https://atoms.internal/ws', { headers }));
+	}
+	return stub.fetch(new Request(`https://atoms.internal/ws?call=${call}`, { headers }));
 }
 
 /**
@@ -637,9 +685,10 @@ function parseWsChannels(raw, config) {
  *
  * @param {string[]} channels already validated, de-duplicated, in accepted order
  * @param {import('./config.js').AtomsConfig} config
+ * @param {boolean} resumable reserve space for the host's closing flag
  * @throws {AtomsError} `invalid_request`
  */
-function assertWsAcceptBudgets(channels, config) {
+function assertWsAcceptBudgets(channels, config, resumable) {
 	const encoder = new TextEncoder();
 
 	const connTagBytes = encoder.encode(config.wsConnTagPrefix + WS_CONN_ID_PLACEHOLDER).length;
@@ -664,7 +713,7 @@ function assertWsAcceptBudgets(channels, config) {
 	}
 
 	const attachmentBytes = attachmentByteLength(
-		buildAttachment(WS_CONN_ID_PLACEHOLDER, channels, WS_CONN_ID_PLACEHOLDER)
+		buildAttachment(WS_CONN_ID_PLACEHOLDER, channels, WS_CONN_ID_PLACEHOLDER, resumable)
 	);
 	if (attachmentBytes > config.wsMaxAttachmentBytes) {
 		throw new AtomsError(

@@ -65,13 +65,14 @@ function errorMessage(e) {
  * @param {string} connId
  * @param {string[]} channels
  * @param {string|null} [incarnation]
- * @returns {{v: number, id: string, ch: string[], inc?: string}}
+ * @param {boolean} [resumable] Reserve the closing marker so retiring a replaced socket cannot grow its attachment.
+ * @returns {{v: number, id: string, ch: string[], inc?: string, closing?: boolean}}
  */
-export function buildAttachment(connId, channels, incarnation = null) {
-	if (typeof incarnation === 'string' && incarnation !== '') {
-		return { v: WS_ATTACHMENT_VERSION, id: connId, ch: channels, inc: incarnation };
-	}
-	return { v: WS_ATTACHMENT_VERSION, id: connId, ch: channels };
+export function buildAttachment(connId, channels, incarnation = null, resumable = false) {
+	const att = { v: WS_ATTACHMENT_VERSION, id: connId, ch: channels };
+	if (typeof incarnation === 'string' && incarnation !== '') att.inc = incarnation;
+	if (resumable) att.closing = false;
+	return att;
 }
 
 /**
@@ -114,7 +115,7 @@ export function attachmentByteLength(attachment) {
  * a cross-version wire format, not an in-process struct.
  *
  * @param {any} ws
- * @returns {{v: number, id: string, ch: string[], inc: string|null, retired: boolean}|null}
+ * @returns {{v: number, id: string, ch: string[], inc: string|null, retired: boolean, closing?: boolean}|null}
  */
 export function readAttachment(ws) {
 	/** @type {any} */
@@ -130,12 +131,14 @@ export function readAttachment(ws) {
 	if (!Array.isArray(att.ch) || !att.ch.every((c) => typeof c === 'string')) return null;
 	if (att.inc !== undefined && att.inc !== null && (typeof att.inc !== 'string' || att.inc === '')) return null;
 	if (att.retired !== undefined && typeof att.retired !== 'boolean') return null;
+	if (att.closing !== undefined && typeof att.closing !== 'boolean') return null;
 	return {
 		v: att.v,
 		id: att.id,
 		ch: att.ch,
 		inc: typeof att.inc === 'string' ? att.inc : null,
 		retired: att.retired === true,
+		...(att.closing === undefined ? {} : { closing: att.closing }),
 	};
 }
 
@@ -147,7 +150,7 @@ export function readAttachment(ws) {
  *   - `null`: legacy pre-incarnation Atom -> matches only non-retired v1 sockets with `inc === null`
  *   - `string`: modern Atom incarnation UUID -> matches only non-retired v1 sockets with identical `inc`
  *
- * @param {{v: number, id: string, ch: string[], inc: string|null, retired: boolean}|null} att
+ * @param {{v: number, id: string, ch: string[], inc: string|null, retired: boolean, closing?: boolean}|null} att
  * @param {string|null|undefined} currentIncarnation
  * @returns {boolean}
  */
@@ -224,12 +227,16 @@ export class WebSocketHost {
 	 * @param {import('./config.js').AtomsConfig} opts.config
 	 * @param {(level: string, fields: Record<string, unknown>) => void} opts.log
 	 * @param {() => (string|null|undefined)} [opts.incarnationRef]
+	 * @param {(connId: string) => boolean} [opts.applicationClose]
+	 * @param {(connId: string) => boolean} [opts.activeGrantConnection]
 	 */
-	constructor({ ctx, config, log, incarnationRef }) {
+	constructor({ ctx, config, log, incarnationRef, applicationClose, activeGrantConnection }) {
 		this.ctx = ctx;
 		this.config = config;
 		this.log = log;
 		this.incarnationRef = incarnationRef ?? (() => null);
+		this.applicationClose = applicationClose;
+		this.activeGrantConnection = activeGrantConnection;
 
 		/** @type {Map<string, any>} residency-local, NEVER persisted */
 		this.memo = new Map();
@@ -253,7 +260,19 @@ export class WebSocketHost {
 	 * @returns {boolean}
 	 */
 	isActiveSocket(ws) {
-		return isAttachmentCurrent(readAttachment(ws), this.incarnationRef());
+		const att = readAttachment(ws);
+		return isAttachmentCurrent(att, this.incarnationRef()) && this.isAuthorizedAttachment(att);
+	}
+
+	/** Legacy sockets carry no closing field. Opt-in authority always comes from the current physical grant. */
+	isAuthorizedAttachment(att) {
+		return !!att && (att.closing === undefined || (!att.closing && this.activeGrantConnection?.(att.id) === true));
+	}
+
+	/** Fence messages and fan-out immediately, while preserving the physical socket's disconnect turn. */
+	markClosing(ws) {
+		const att = readAttachment(ws);
+		if (att) ws.serializeAttachment({ ...buildAttachment(att.id, att.ch, att.inc), closing: true });
 	}
 
 	/**
@@ -287,17 +306,22 @@ export class WebSocketHost {
 	 * @param {string} connId
 	 * @returns {any|null}
 	 */
-	socketFor(connId) {
+	physicalSocketFor(connId) {
 		const memo = this.memo.get(connId);
 		if (memo) {
-			if (this.isActiveSocket(memo)) return memo;
+			if (isAttachmentCurrent(readAttachment(memo), this.incarnationRef())) return memo;
 			this.memo.delete(connId);
 		}
 		const found = this.ctx.getWebSockets(this.config.wsConnTagPrefix + connId);
-		if (found.length !== 1) return null; // 0 = gone; >1 is impossible (UUID)
-		if (!this.isActiveSocket(found[0])) return null;
+		if (found.length !== 1 || !isAttachmentCurrent(readAttachment(found[0]), this.incarnationRef())) return null;
 		this.memo.set(connId, found[0]);
 		return found[0];
+	}
+
+	/** Guest operations require the live authority; the host may close a superseded physical socket. */
+	socketFor(connId) {
+		const ws = this.physicalSocketFor(connId);
+		return ws && this.isAuthorizedAttachment(readAttachment(ws)) ? ws : null;
 	}
 
 	// -------------------------------------------------------------- sync ops
@@ -338,7 +362,11 @@ export class WebSocketHost {
 	opClose(msg) {
 		const connId = requireConnId(msg.conn);
 		const ws = this.socketFor(connId);
+		const revoked = this.applicationClose?.(connId);
 		if (!ws) return ok({ already_gone: true });
+		if (revoked) {
+			try { this.markClosing(ws); } catch { /* persisted grant already revoked */ }
+		}
 
 		const code = Number.isInteger(msg.code) ? msg.code : 1000;
 		const reason = typeof msg.reason === 'string' ? msg.reason : '';
@@ -349,6 +377,7 @@ export class WebSocketHost {
 			// nothing guarantees every path here is a first close — best effort,
 			// logged, never surfaced as a guest-visible failure.
 			this.log('warning', { msg: 'atoms.ws.close_failed', conn: connId, error: errorMessage(e) });
+			if (revoked) ws.close(1008, 'Authorization revoked');
 		}
 		this.forgetSocket(connId);
 		return ok({});

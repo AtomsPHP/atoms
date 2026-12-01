@@ -4,7 +4,7 @@
 the WebSocket connection ticket wire format: its byte layout, its
 serialization rule, its limits, and its expiry rule. It does not own key
 material — `docs/shared-secret.md` is supreme for the secret, its derivation,
-and rotation, and this document defers to it for the `atoms/ws-ticket/v1` row
+and rotation, and this document defers to it for the ticket and resume rows
 of the derivation table. `cloudflare/docs/runtime-spec.md` remains binding for the
 Worker's observable verification behaviour at `GET /ws/{type}/{id}` and
 cross-references this document for the format it verifies. Where this
@@ -18,7 +18,7 @@ WebSocket upgrade cannot carry the bearer the way every other route does.
 Instead, the application mints a short-lived, atom-scoped ticket and hands it
 to the browser, which presents it as `?ticket=` on the upgrade. The Worker
 verifies the ticket's signature and expiry at the edge before completing the
-upgrade; nothing is claimed or looked up, so the check is entirely stateless.
+upgrade. The default v1 flow is stateless. Same-origin apps can opt into the browser-bound protocol below.
 
 ## Issuance is local, not a round trip
 
@@ -34,7 +34,7 @@ and can derive the ticket-signing key itself (`docs/shared-secret.md`), so the
 round trip was the Worker acting as a remote signing function for a key the
 caller already had.
 
-The Worker remains the strict, stateless verifier at `GET /ws/{type}/{id}`. It
+For v1, the Worker remains the strict, stateless verifier at `GET /ws/{type}/{id}`. It
 never mints a ticket, and it holds no ticket state — verification is a pure
 function of the ticket string, the current time, and the current (and,
 during rotation, previous) key.
@@ -128,7 +128,7 @@ environment variable that survives; see "What moved off the Worker" below.
 allowance and no setting for one. (This is unrelated to callback timestamp
 tolerance, which is a separate mechanism and is unchanged.)
 
-A ticket is **reusable until it expires**, not single-use: nothing is claimed
+A v1 ticket is **reusable until it expires**, not single-use: nothing is claimed
 or burned on connect, and the Worker holds no ticket state. The short
 lifetime is the entire defence against a leaked URL — there is no revocation
 mechanism narrower than rotating the secret.
@@ -147,7 +147,7 @@ no minting left to configure, or the now-deleted skew allowance. Kept:
 `ATOMS_WS_TICKET_MAX_BYTES`, since the Worker still bounds how large a string
 it will even look at.
 
-## Deliberately not added
+## Fields excluded from v1
 
 No `iat` field, and no Worker-enforced maximum signed lifetime, and neither is
 an oversight. The signer holds the root secret, so a verify-side lifetime
@@ -194,6 +194,51 @@ buys nothing, because during that same window the previous secret is already
 fully trusted for ordinary API calls via the bearer. There is no security
 reason to hold WebSockets to a stricter standard than invocation.
 
+## Same-origin browser resumption
+
+The app authorizes one Atom and issues a pair per tab or connection. Both
+credentials use the existing `ticket` query parameter. The distinct prefixes
+cause a v1-only verifier to reject either credential. Use the normal v1 flow
+for deployments where the browser and its WebSocket endpoint are on unrelated
+origins.
+
+| Credential | Payload fields in issuer order | HKDF info |
+|---|---|---|
+| Initial `v2` | `t, i, exp, jti, claims, b, rExp, iat` | `atoms/ws-ticket/v1` |
+| Resume `r1` | `t, i, exp, jti, b` | `atoms/ws-resume/v1` |
+
+The encoding and claim limits are the v1 rules above. Sign the ASCII bytes of
+`prefix + "\n" + payloadSegment` with the indicated HMAC-SHA256 key.
+Both payloads carry the same Atom type and ID, random 128-bit lowercase-hex
+grant ID (`jti`), and binding (`b`). The binding is the lowercase hexadecimal
+SHA-256 digest of the ASCII **cookie value**. The app generates 32 random bytes
+per login and represents them as 64 lowercase hex characters in the cookie.
+Send `__Host-atoms-resume=<value>; Path=/; Secure; HttpOnly; SameSite=Strict`
+without a Domain attribute. Keep the binding in the server-side login session
+and issue separate grant IDs to independently authorized tabs.
+
+Times are safe integer epoch milliseconds. The v2 issuance instant satisfies
+`0 <= iat <= now < exp <= rExp`. The r1 `exp` equals v2 `rExp`. Neither
+reconnection nor rotation advances it. Issuers sign with the current secret.
+Workers verify each version with its own purpose key under the current or
+configured previous secret. Removing the previous secret prevents all future
+handshakes signed with it. An established socket remains connected until a
+close, kick, revocation or destruction.
+
+At the edge, require the configured exact browser Origin and one matching
+host cookie for both versions. The initial upgrade accepts the ordinary
+connection params and channels. A resume URL contains only `ticket`.
+An extra query key is an `invalid_request`. Signatures authorize a request
+to the host. Only an admitted, unrevoked grant for the current incarnation
+can authorize a replacement. The initial credential is spent on the first
+admission attempt. See the runtime spec, **Same-origin resumption**, for
+admission, grace, replacement and revocation semantics.
+
+The authorized HTTP response may return both WebSocket URLs. Keep the resume
+URL in that tab's `sessionStorage` after the initial upgrade succeeds.
+Applications must omit credentials and cookies from logs. Configure request
+URL redaction on the Worker and any same-origin upgrade proxy.
+
 ## Test vectors
 
 These are asserted in both the PHP client test suite and the Worker
@@ -233,3 +278,9 @@ ticket:
 ```
 v1.eyJ0IjoiUm9vbSIsImkiOiJ2ZWN0b3ItMiIsImV4cCI6MTc1NTIwMDA2MDAwMCwianRpIjoiMDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGYiLCJjbGFpbXMiOnt9fQ.1C0xNRHM-ev1U6yv8G0pEPLcO0jhGhv5YItL6Yku9-o
 ```
+
+**Vector 3** uses the same secret, clock, admission TTL and grant ID above.
+For `Room/vector-3`, claims `{"client_id":"u-42"}`, cookie bytes
+`00..1f` encoded as lowercase hex, and resume TTL `3600000`, the v2
+signature segment is `FUmuT3E3xgmx5JJIATqCU4P3AlGoAf_IkXQpQYfzc9Y`.
+The r1 signature segment is `Krzi1gtpRYiTW-fPsFbTmh1PbS6L0_mF1CWHMtlwvTQ`.

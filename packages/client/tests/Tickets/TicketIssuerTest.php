@@ -6,6 +6,7 @@ namespace Atoms\Client\Tests\Tickets;
 
 use Atoms\Client\AtomsConfig;
 use Atoms\Client\Exception\InvalidTicketClaims;
+use Atoms\Client\Tickets\ResumeCookie;
 use Atoms\Client\Tickets\TicketIssuer;
 use PHPUnit\Framework\TestCase;
 
@@ -91,6 +92,49 @@ final class TicketIssuerTest extends TestCase
         $decoded = self::decodePayload($ticket->ticket);
         self::assertSame([], $decoded['claims']);
         self::assertStringContainsString('"claims":{}', self::payloadJson($ticket->ticket));
+    }
+
+    public function testResumableCredentialsMatchTheCrossLanguageVector(): void
+    {
+        $saved = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+        $pair = $this->issuer()->issueResumable(
+            'Room', 'vector-3', ResumeCookie::forSession($saved), 3600000, ['client_id' => 'u-42'],
+        );
+
+        self::assertSame('000102030405060708090a0b0c0d0e0f', $pair->grantId);
+        self::assertSame(1755200060000, $pair->expiresAtMs);
+        self::assertSame(1755203600000, $pair->resumeExpiresAtMs);
+        self::assertStringStartsWith('v2.', $pair->ticket);
+        self::assertStringStartsWith('r1.', $pair->resume);
+        self::assertStringEndsWith('.FUmuT3E3xgmx5JJIATqCU4P3AlGoAf_IkXQpQYfzc9Y', $pair->ticket);
+        self::assertStringEndsWith('.Krzi1gtpRYiTW-fPsFbTmh1PbS6L0_mF1CWHMtlwvTQ', $pair->resume);
+        $resume = self::decodePayload($pair->resume);
+        self::assertSame([
+            't' => 'Room', 'i' => 'vector-3', 'exp' => $pair->resumeExpiresAtMs, 'jti' => $pair->grantId,
+            'b' => hash('sha256', $saved),
+        ], $resume);
+        self::assertSame(self::CLOCK_MS, self::decodePayload($pair->ticket)['iat']);
+    }
+
+    public function testCookieIsSharedAcrossGrantsButItsRawValueStaysServerSide(): void
+    {
+        $cookie = ResumeCookie::forSession(null);
+        self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $cookie->value());
+        self::assertSame('__Host-atoms-resume=' . $cookie->value() . '; Path=/; Secure; HttpOnly; SameSite=Strict', $cookie->setCookieHeader());
+        $issuer = new TicketIssuer(new AtomsConfig('https://example.test', self::SECRET));
+        $first = $issuer->issueResumable('Room', 'a', $cookie, 3600000);
+        $second = $issuer->issueResumable('Room', 'a', ResumeCookie::forSession($cookie->value()), 3600000);
+        self::assertNotSame($first->grantId, $second->grantId);
+        self::assertSame(self::decodePayload($first->ticket)['b'], self::decodePayload($second->ticket)['b']);
+        self::assertStringNotContainsString($cookie->value(), self::payloadJson($first->ticket));
+        self::assertStringNotContainsString($cookie->value(), self::payloadJson($first->resume));
+        self::assertStringNotContainsString($cookie->value(), json_encode($cookie, JSON_THROW_ON_ERROR));
+    }
+
+    public function testInitialTicketCannotOutliveTheAbsoluteResumeDeadline(): void
+    {
+        $this->expectException(InvalidTicketClaims::class);
+        $this->issuer()->issueResumable('Room', 'a', ResumeCookie::forSession(null), 1, ttlMs: 2);
     }
 
     public function testPerCallTtlOverridesTheConfiguredDefault(): void

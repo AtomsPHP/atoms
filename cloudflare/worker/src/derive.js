@@ -6,11 +6,11 @@
  * identically on the monolith and the Worker and **never transmitted**. Every
  * key on the boundary is derived from it with HKDF-SHA256 domain separation —
  * empty salt, a fixed per-purpose `info` string, 32-byte output — so a leak of
- * any one derived value cannot be walked back to the root or sideways to the
- * other two:
+ * any one derived value cannot be walked back to the root or sideways to another purpose:
  *
  *   atoms/bearer/v1     -> the `Authorization: Bearer` value (standard base64)
  *   atoms/ws-ticket/v1  -> the connection-ticket HMAC key (`tickets.js`)
+ *   atoms/ws-resume/v1  -> the browser resume HMAC key (`tickets.js`)
  *   atoms/callback/v1   -> the callback HMAC key (`callbacks.js`)
  *
  * The IKM is always the **decoded 32 raw bytes**, never the base64 string.
@@ -21,7 +21,7 @@
  * both suites: the secret `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=`
  * derives the bearer `Dx6RY9LS43pOQhM4PMdaUWx3lk9mfyiiJZFfJtvl9E0=`.
  *
- * The two HMAC keys are imported **non-extractable**: the Worker never needs
+ * The HMAC keys are imported **non-extractable**: the Worker never needs
  * to export them, host JS does all the signing, and the guest never sees the
  * secret or any derived key — see `callbacks.js` for why that matters.
  */
@@ -35,6 +35,7 @@ const encoder = new TextEncoder();
  */
 export const BEARER_HKDF_INFO = 'atoms/bearer/v1';
 export const TICKET_HKDF_INFO = 'atoms/ws-ticket/v1';
+export const RESUME_HKDF_INFO = 'atoms/ws-resume/v1';
 export const CALLBACK_HKDF_INFO = 'atoms/callback/v1';
 
 /**
@@ -59,6 +60,8 @@ const bearerMemo = new Map();
 const ticketKeyMemo = new Map();
 /** @type {Map<string, Promise<CryptoKey>>} */
 const callbackKeyMemo = new Map();
+/** @type {Map<string, Promise<CryptoKey>>} */
+const resumeKeyMemo = new Map();
 
 /**
  * A deployment has two secrets live at most (current and previous); one local
@@ -136,6 +139,13 @@ export function deriveBearer(secretBytes) {
 export function deriveTicketKey(secretBytes) {
 	return memoize(ticketKeyMemo, bytesToBase64(secretBytes), () =>
 		deriveHmacKey(secretBytes, TICKET_HKDF_INFO, ['verify'])
+	);
+}
+
+/** @param {Uint8Array} secretBytes */
+export function deriveResumeKey(secretBytes) {
+	return memoize(resumeKeyMemo, bytesToBase64(secretBytes), () =>
+		deriveHmacKey(secretBytes, RESUME_HKDF_INFO, ['verify'])
 	);
 }
 

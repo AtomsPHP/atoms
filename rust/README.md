@@ -82,9 +82,10 @@ For standalone staging, generate the PHP bundle into a separate file in the Work
 
 ## Verify the integration
 
-From the repository root, install the locked PHP and Worker dependencies as above. Install SQLite development headers and a local `redis-server` for the database and atomic Redis claim tests. Fetch Cargo dependencies during setup, then run the offline test script.
+From the repository root, install the locked PHP and Worker dependencies as above. Install SQLite development headers and a local `redis-server` for the database and atomic Redis claim tests. Install Google Chrome for the headless WebSocket resumption test, or set `ATOMS_CHROME_BIN` to a Chromium executable. Fetch Cargo dependencies during setup, then run the offline test script.
 
 ```sh
+npm ci --prefix cloudflare/worker/test/browser
 (cd rust && cargo fetch --locked)
 rust/tests/check.sh
 ```

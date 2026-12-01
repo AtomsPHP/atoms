@@ -32,6 +32,8 @@ Override any of these in the `vars` section of `atoms-worker/wrangler.jsonc`.
 | `ATOMS_CALLBACK_MAX_REQUEST_BYTES` | 1,048,576 bytes (1 MiB) | One callback request body |
 | `ATOMS_CALLBACK_MAX_RESPONSE_BYTES` | 1,048,576 bytes (1 MiB) | One synchronous callback response |
 | `ATOMS_MAX_DISPATCHES_PER_TURN` | 100 jobs | One turn |
+| `ATOMS_WS_RESUME_GRACE_MS` | 30,000 ms | Disconnected grant, within its absolute expiry |
+| `ATOMS_WS_RESUME_MAX_GRANTS` | 256 | Retained grants and revocations per Atom |
 | `ATOMS_WS_MAX_CHANNELS` | 8 channels | One WebSocket connection |
 | `ATOMS_WS_MAX_MESSAGE_BYTES` | 131,072 bytes (128 KiB) | One incoming WebSocket message |
 | `ATOMS_WS_MAX_SEND_BYTES` | 131,072 bytes (128 KiB) | One outgoing message or broadcast frame |

@@ -2,7 +2,7 @@
 mod keys;
 use async_trait::async_trait;
 pub use atoms_wire::catalog;
-pub use keys::{Keys, Ticket};
+pub use keys::{Keys, ResumableTicket, ResumeCookie, Ticket};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use rand::Rng;
 use serde::{Serialize, de::DeserializeOwned};
@@ -116,6 +116,13 @@ pub struct Client {
     transport: Arc<dyn Transport>,
 }
 
+#[derive(Clone, Copy)]
+enum Operation<'a> {
+    Invoke(&'a str),
+    Destroy,
+    Revoke,
+}
+
 impl Client {
     pub fn new(endpoint: &str, keys: Keys, transport: Arc<dyn Transport>) -> Result<Self, Error> {
         let url =
@@ -192,7 +199,9 @@ impl Client {
             serde_json::to_vec(&json!({ "args":args }))
                 .map_err(|_| Error::invalid("Invalid arguments"))?,
         );
-        let result = self.execute(request, atom_type, id, Some(method)).await?;
+        let result = self
+            .execute(request, atom_type, id, Operation::Invoke(method))
+            .await?;
         atoms_wire::decode(result).map_err(Error::from)
     }
 
@@ -205,12 +214,59 @@ impl Client {
             segment(id)?
         );
         let value = self
-            .execute(self.request("DELETE", url), atom_type, id, None)
+            .execute(
+                self.request("DELETE", url),
+                atom_type,
+                id,
+                Operation::Destroy,
+            )
             .await?;
         Ok(value
             .as_bool()
             .expect("decode_response validated destroyed"))
     }
+
+    /// Revoke one browser grant. Supply the initial ticket's expiry to cover unspent tickets.
+    /// Returns true when this request revoked access, false if no live grant was found.
+    /// Repeating this operation is safe, including after a lost response.
+    pub async fn revoke_grant(
+        &self,
+        atom_type: &str,
+        id: &str,
+        grant_id: &str,
+        admit_expires_at: Option<u64>,
+    ) -> Result<bool, Error> {
+        if !keys::is_lower_hex(grant_id, 32) {
+            return Err(Error::catalog(
+                "ATOMS-E068",
+                &[
+                    ("type", atom_type),
+                    ("id", id),
+                    ("reason", "Invalid grant ID"),
+                ],
+            ));
+        }
+        let mut url = format!(
+            "{}/atoms/{}/{}/grants?grantId={}",
+            self.endpoint,
+            segment(atom_type)?,
+            segment(id)?,
+            grant_id
+        );
+        if let Some(exp) = admit_expires_at {
+            url.push_str(&format!("&admitExpiresAt={exp}"));
+        }
+        let value = self
+            .execute(
+                self.request("DELETE", url),
+                atom_type,
+                id,
+                Operation::Revoke,
+            )
+            .await?;
+        Ok(value.as_bool().expect("decode validated revoked"))
+    }
+
     fn request(&self, method: &'static str, url: String) -> Request {
         let mut headers = BTreeMap::new();
         headers.insert("Authorization", format!("Bearer {}", self.keys.bearer()));
@@ -241,16 +297,16 @@ impl Client {
         request: Request,
         atom_type: &str,
         id: &str,
-        method: Option<&str>,
+        operation: Operation<'_>,
     ) -> Result<Value, Error> {
-        let attempts = if method.is_none() {
+        let attempts = if matches!(operation, Operation::Destroy) {
             1
         } else {
             self.retry.attempts.max(1)
         };
         for attempt in 1..=attempts {
             let mut error = match self.transport.send(&request).await {
-                Ok(response) => match response.decode(atom_type, id, method) {
+                Ok(response) => match response.decode(atom_type, id, operation) {
                     Ok(value) => return Ok(value),
                     Err(error) => error,
                 },
@@ -260,13 +316,13 @@ impl Client {
                         "Failed to send or read the Atoms request".into(),
                     );
                     error.retryable = matches!(failure, TransportError::Connection);
-                    if method.is_none() {
+                    if matches!(operation, Operation::Destroy) {
                         error.message = "Destroy response unavailable; outcome unknown".into();
                     }
                     error
                 }
             };
-            if method.is_none() {
+            if matches!(operation, Operation::Destroy) {
                 error.retryable = false;
             }
             if !error.retryable || attempt == attempts {
@@ -297,16 +353,17 @@ impl RetryPolicy {
 }
 
 impl Response {
-    fn decode(self, atom_type: &str, id: &str, method: Option<&str>) -> Result<Value, Error> {
+    fn decode(self, atom_type: &str, id: &str, operation: Operation<'_>) -> Result<Value, Error> {
         let mut envelope = serde_json::from_slice::<Value>(&self.body).unwrap_or(Value::Null);
         let success = (200..300).contains(&self.status);
         if success && !envelope["error"].is_object() {
-            let (key, detail) = match method {
-                Some(_) => ("result", "Expected an invocation result"),
-                None => ("destroyed", "Expected a literal boolean destroyed field"),
+            let (key, detail) = match operation {
+                Operation::Invoke(_) => ("result", "Expected an invocation result"),
+                Operation::Destroy => ("destroyed", "Expected a literal boolean destroyed field"),
+                Operation::Revoke => ("revoked", "Expected a literal boolean revoked field"),
             };
             if let Some(value) = envelope.get_mut(key)
-                && (method.is_some() || value.is_boolean())
+                && (matches!(operation, Operation::Invoke(_)) || value.is_boolean())
             {
                 return Ok(value.take());
             }
@@ -336,7 +393,13 @@ impl Response {
                 &[
                     ("type", atom_type),
                     ("id", id),
-                    ("method", method.unwrap_or("")),
+                    (
+                        "method",
+                        match operation {
+                            Operation::Invoke(name) => name,
+                            _ => "",
+                        },
+                    ),
                     ("reason", reason),
                     ("message", reason),
                     ("class", class.unwrap_or("")),

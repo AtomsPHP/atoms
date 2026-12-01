@@ -244,8 +244,8 @@ decisions below.
   locally, in the application process, from the same derived key the Worker
   verifies against — no round trip. `docs/ws-ticket-protocol.md` is
   normative for the wire format, limits, expiry rule, and vectors; the
-  Worker's `GET /ws/{type}/{id}` upgrade remains the strict, stateless
-  verifier, spec'd in `cloudflare/docs/runtime-spec.md` §Routing and auth.
+  Worker's `GET /ws/{type}/{id}` upgrade verifies v1 statelessly. Opt-in
+  v2/r1 upgrades use the same edge and a host-owned durable grant, as specified in `cloudflare/docs/runtime-spec.md` §Routing and auth.
 - `Authorization: Bearer {bearer}`, where `{bearer}` is
   `HKDF(ATOMS_SHARED_SECRET, "atoms/bearer/v1")` — `AtomsConfig::$sharedSecret`
   is a required, validated string (`docs/shared-secret.md`), so the client

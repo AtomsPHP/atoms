@@ -849,6 +849,7 @@ HKDF-SHA256 domain separation — empty salt, a fixed per-purpose `info` string,
 |---|---|---|---|
 | bearer | `atoms/bearer/v1` | 32 bytes as standard base64, padded, exactly 44 characters | the `Authorization: Bearer` value |
 | WebSocket tickets | `atoms/ws-ticket/v1` | non-extractable HMAC-SHA256 key (`length: 256`), `['verify']` usage only | ticket verification — the application signs, the Worker only ever checks (`docs/ws-ticket-protocol.md`) |
+| Browser resumption | `atoms/ws-resume/v1` | non-extractable HMAC-SHA256 key, verify only | r1 credential verification |
 | callbacks | `atoms/callback/v1` | non-extractable HMAC-SHA256 key (`length: 256`) | callback signing (§The callback channel) |
 
 Reference vector, pinned by the conformance suite and the client test suite:
@@ -928,6 +929,9 @@ them as plaintext `vars`.
   this request removed an existing Atom, or `{"destroyed":false}` when the ID
   was already absent; storage failures surface through the standard error
   envelope.
+- `DELETE /atoms/:type/:id/grants?grantId=<id>[&admitExpiresAt=<ms>]` →
+  `200 {"revoked":true|false}`. Requires a verified server bearer, including
+  in proxy-authenticated mode. See **Same-origin resumption** below.
 - `GET /healthz` → `{"ok":true}` (no DO touch).
 - `GET /debug/:type/:id/info` → residency info (constructions, turns, php
   boot ms, user_version, memory high-water, plus the `storage`/`ws`/`timers`/callback
@@ -961,7 +965,7 @@ them as plaintext `vars`.
      credential cannot probe which atom types are deployed. All stateless, at
      the edge; a forged, expired or mis-scoped ticket never costs an
      activation. In order: overall length ≤ `ATOMS_WS_TICKET_MAX_BYTES`
-     (default 8192, from `config.js`); version/format (`v1.<payload>.<sig>`,
+     (default 8192, from `config.js`); version/format (`{v1|v2|r1}.<payload>.<sig>`,
      three segments) and the HMAC-SHA256 signature, verified under the
      **current** secret and, while `ATOMS_SHARED_SECRET_PREVIOUS` is
      configured, under the **previous** secret too — the same try-both
@@ -970,7 +974,9 @@ them as plaintext `vars`.
      (`ticket_invalid`); scope — payload `t`/`i` must equal the decoded path
      `:type`/`:id` (`ticket_invalid`); expiry — refused when `now >= exp`, no
      clock skew allowance and no setting for one → `ticket_expired` (401).
-     Every posture runs every check, signature included. A repeated `ticket`
+     For v2 and r1 also verify the exact Origin and cookie binding before
+     addressing a DO. Every posture verifies a presented browser credential
+     when a trusted server bearer has not already authenticated it. A repeated `ticket`
      key: last occurrence wins, matching the param map's repeat rule.
   4. `Upgrade: websocket` header present, else `invalid_request`.
   5. `validateType(type)` / `validateId(id, config)` — the same functions
@@ -988,37 +994,16 @@ them as plaintext `vars`.
      `onConnect` receives; the merged map may exceed `ATOMS_WS_MAX_PARAMS`
      by up to `TicketIssuer::MAX_CLAIMS` (16), an issuer-side protocol
      constant (`docs/ws-ticket-protocol.md`), not re-checked here.
-  9. Forward to the DO: `index.js` cannot use the JSON envelope every other
-     route uses (`callDurableObject()`) because an upgrade needs the real
-     `Request`/`Response` pair for workerd to hand back a `webSocket`, so it
-     builds `stub.fetch(new Request('https://atoms.internal/ws?call=' +
-     encodeURIComponent(JSON.stringify({type, id, params, channels})),
-     request))` — `new Request(url, request)` preserves the method and headers
-     (including `Upgrade`) from the original request. A verified ticket
-     contributes only its merged claims (step 8); the ticket itself never
-     crosses to the DO, and the DO holds no ticket state of any kind — every
-     ticket check is stateless and already happened at the edge in step 3,
-     so a refused ticket never costs an activation.
-  **Auth posture:** the bearer header works exactly like every other route
-  under `ATOMS_BEARER_AUTH=required`, and remains the only credential for
-  server-to-server clients — no `Sec-WebSocket-Protocol` smuggling, and on
-  every route except `/ws` still no query-parameter credential of any kind.
-  A browser's `new WebSocket(url)` cannot set an `Authorization` header;
-  the ticket is the browser's credential — seconds-lived, bound to one
-  `{type, id}`, revoked wholesale by rotating `ATOMS_SHARED_SECRET`, and
-  presented as `?ticket=` on the upgrade, the one deliberate exception to
-  "no query-string credential". A ticket is deliberately **not** single-use:
-  it is reusable until it expires, so a reconnect inside the TTL can retry
-  the same URL without going back to the application, and the whole ticket
-  contract stays stateless — replay protection would have been its only
-  stateful property, costing a DO-side claim per connect. Replay of a leaked
-  URL is bounded by the seconds-scale TTL, the same posture short-lived
-  query-string WebSocket credentials carry across the wider ecosystem.
-  Tickets are never *required*: a bearer keeps working on `/ws` unchanged.
-  There is one ticket form — the signed `v1.` — in every posture, so browser
-  code paths and the `/ws` verification path are identical between local dev
-  and production. A dev machine's tickets are signed by that machine's dev
-  secret and are worthless anywhere else.
+  9. Forward the upgrade with a fresh internal request carrying the Upgrade
+     header. For v1 and bearer calls, the internal `call` query value holds
+     the validated params and channels. For v2 and r1, a host-created header
+     carries the encoded call, separating signed claims from browser params.
+     All credentials and externally supplied internal headers terminate at the edge.
+
+  **Auth posture.** A valid server bearer under `ATOMS_BEARER_AUTH=required`
+  takes precedence and strips any ticket. A v1 ticket remains stateless and
+  reusable until strict expiry. Its URL is sufficient for access during its
+  short lifetime. V2 and r1 apply the opt-in contract below.
 
 Tickets are **issued by the application**, locally, with no HTTP call to the
 Worker: `Atoms\Client\Tickets\TicketIssuer::issue()`
@@ -1096,8 +1081,8 @@ in PHP against the manifest.
     Atoms are deleted without booting PHP or invoking customer hooks.
   - Strictly after any `onDeactivation()` turn settles, the host discards PHP,
     re-checks and retires/closes any sockets (idempotent), clears in-memory
-    timer state, awaits `ctx.storage.deleteAlarm()` and
-    `ctx.storage.deleteAll()`, advances the residency's epoch, and resets host
+    timer state, clears the platform alarm and storage (preserving the
+    destruction cutoff described in **Same-origin resumption** on opt-in Atoms), advances the residency's epoch, and resets host
     residency state so immediate same-ID reuse runs migrations and
     `onActivation()` from scratch. Previously dispatched external callbacks can
     finish independently; existing stateless WebSocket tickets retain their
@@ -1297,10 +1282,65 @@ can interrupt in-flight events; it does not undo committed SQLite writes.
 implemented in `src/websockets.js`'s `WebSocketHost` (one instance per DO) plus
 the guest runtime's `CfConnection`/`CfMessage`.
 
+### Same-origin resumption
+
+Set `ATOMS_WS_RESUME_ORIGIN` to one serialized HTTPS origin, including its
+non-default port if applicable. Empty disables v2 and r1. Loopback development
+also permits HTTP on `localhost`, `127.0.0.1` or `[::1]`. Both versions
+require byte-for-byte equality with the browser Origin and exactly one matching
+`__Host-atoms-resume` cookie. Missing/wrong Origin, binding, signature or scope
+returns `401 ticket_invalid` before DO dispatch. Strict expiry returns
+`401 ticket_expired`. Wire fields and key purposes are in
+`docs/ws-ticket-protocol.md`. Browser upgrade routes exposed publicly need
+bearer auth enabled or an authenticating proxy that enforces the equivalent policy.
+
+The turn mutex serializes admission, resume, revoke, guest kicks and destroy.
+The host reserves the v2 ID as spent. Only a successful guest `ws.connect`
+that leaves the socket open records usable authority. An error or an explicit
+close denies admission. The protected SQLite grant row binds the incarnation,
+cookie digest, original claims, original browser parameters, accepted channel
+list, absolute expiry and active physical connection ID. The host merges the
+claims over the params whenever it delivers `ws.connect`. Credential bytes
+and grant metadata never enter the guest turn or its application frames.
+
+An r1 request can only look up existing authority in the current incarnation.
+It never creates an Atom or restores a missing or revoked row. A successful
+resume opens a new physical connection with a fresh ID, runs normal guest
+admission using the recorded scope, and closes the prior socket. A failed
+guest admission revokes the grant. Last successful connection wins for a
+duplicated tab. Independent grants with the same cookie can remain connected
+concurrently.
+
+A physical disconnect starts grace once, only for the connection currently
+recorded on the grant. The deadline is the earlier of absolute expiry and
+disconnect time plus `ATOMS_WS_RESUME_GRACE_MS` (default 30000). A late close
+for an older physical ID cannot change its replacement's deadline. A guest
+close of the active connection or a server revocation invalidates the grant
+immediately. A spent ID continues to deny admission and resume. Cleanup on
+admission prunes ended grants once their original admission deadline has
+passed. Revoked and denied rows need only outlive that initial ticket. A live socket
+retains its row for logout even after its resume deadline. The host refuses
+new grants at `ATOMS_WS_RESUME_MAX_GRANTS` (default 256 per Atom) with
+`503 capacity_refused`.
+
+The server revokes by Atom and lowercase-hex grant ID. Passing the initial
+ticket's absolute `admitExpiresAt` also records revocation before first use,
+without creating a logical Atom. A true result means the request revoked
+authority or recorded a pending revocation. A false result means there was
+no further authority to revoke. Revoke every grant issued to the login for
+immediate logout, including those whose initial upgrades have not arrived.
+Authenticated revocation works while the browser origin setting is disabled.
+
+Destruction removes the grants, guest data and sockets. On an opt-in Atom it
+retains a single host-owned destruction timestamp. An initial ticket with a signed `iat`
+at or before that instant cannot enroll on a recreated Atom. This timestamp
+and pending revocations do not count as a logical Atom. Legacy deletes with
+resumption disabled and no grant state retain their full storage wipe.
+
 ### The attachment format and its versioning rule
 
 One JSON-safe object, written at accept via `serializeAttachment()` and
-rewritten only on destruction to mark the socket retired:
+updated for destruction or a closing grant socket:
 
 ```json
 {"v": 1, "id": "9f2c…-uuid", "ch": ["lobby", "room:7"], "inc": "3a1d…-uuid"}
@@ -1315,6 +1355,11 @@ rewritten only on destruction to mark the socket retired:
 - `inc` (optional, additive) — the host-minted incarnation UUID of the Atom
   that accepted the socket. Omitted only on legacy pre-incarnation sockets or
   legacy pre-incarnation Atoms; adding it does not bump `v`.
+- `closing` (optional, additive) — fences messages and fan-out after replacement
+  or revocation while allowing the physical disconnect turn to run. An opt-in
+  socket starts with `closing: false`, reserving space for that flag. For these
+  sockets, message delivery and broadcast also check the active connection ID
+  in SQLite so even an interrupted close cannot restore access.
 - `retired` (optional, additive) — set to `true` (with `ch: []`) when
   `DELETE /atoms/:type/:id` tears down the Atom. Any late message or close
   event whose attachment is retired, carries a mismatched `inc`, or arrives

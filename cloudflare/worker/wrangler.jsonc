@@ -61,5 +61,6 @@
 	},
 
 	"dev": { "port": 8787, "ip": "127.0.0.1" },
-	"observability": { "enabled": true }
+	// WebSocket credentials travel in the upgrade query string.
+	"observability": { "enabled": true, "redact_query_string": true }
 }

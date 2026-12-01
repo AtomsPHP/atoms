@@ -15,6 +15,7 @@ cargo test --locked --workspace --all-features
 cargo test --locked -p atoms-callbacks --all-features --test route redis_shared_nonce_claim_has_expiry -- --ignored --exact
 cargo build --locked -p atoms-example -p atoms-packager
 cargo build --locked -p atoms-callbacks --example callback_fixture
+cargo build --locked -p atoms-client --example resume_fixture
 cargo build --release --locked -p atoms-counter --target wasm32-unknown-unknown
 node "$worker/scripts/build-bundle.mjs"
 node callbacks/tests/interop.mjs
@@ -33,4 +34,5 @@ packager="$target/debug/atoms-packager"
 node "$worker/test/rust-conformance.mjs" "$stage"
 "$packager" stage "$stage/counter.atmr" --worker "$stage" --php "$stage/src/php.generated.js"
 node "$worker/test/rust-conformance.mjs" "$stage" --mixed
+node "$worker/test/browser/resumption.mjs" "$stage" "$target/debug/examples/resume_fixture"
 node "$worker/test/rust-packaging.mjs"

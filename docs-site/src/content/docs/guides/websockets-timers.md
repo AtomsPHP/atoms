@@ -83,6 +83,122 @@ Ticket claims, such as `client_id` above, are merged over the browser's own
 query parameters, so a browser cannot replace them in the `$params` passed to
 `onConnect()`. A ticket holds at most 16 claims totaling 2048 bytes.
 
+### Reconnecting after a browser refresh
+
+Use a resumable grant when your app serves the page and the WebSocket upgrade
+on the same origin. Route `/ws/*` on the app host to the Worker. Keep bearer
+authentication enabled on a public route. Set these options in the Worker's
+`wrangler.jsonc`, using your browser-facing HTTPS origin including any
+non-default port. Query-string redaction also belongs on your reverse proxy.
+Exclude Cookie, Set-Cookie and internal request headers from request logs.
+
+```jsonc
+"vars": { "ATOMS_WS_RESUME_ORIGIN": "https://app.example.com" },
+"observability": { "enabled": true, "redact_query_string": true }
+```
+
+Create a binding once when the user signs in and retain it in their server-side
+session. Send its dedicated host-only cookie with the login response. Reuse the
+session value across tabs. Rotate it when the login changes. In Laravel, exempt
+`__Host-atoms-resume` from cookie encryption so the Worker receives its raw value.
+
+The application's authorized ticket endpoint issues a distinct grant for each
+connection. Record the Atom, grant ID and initial ticket expiry against the
+login before returning the two URLs. Mark the response `Cache-Control: no-store`.
+The examples give the browser one minute to connect and a fixed one-hour window
+in which to resume. Use claims for every identity or permission the guest
+trusts. Query parameters and requested channels are browser input and may
+need authorization in the guest's connect handler.
+
+**PHP** (application-side, with an authenticated session and a `TicketIssuer`)
+
+```php
+use Atoms\Client\Tickets\ResumeCookie;
+
+// During login, after session_start().
+$cookie = ResumeCookie::forSession(null);
+$_SESSION['atoms_binding'] = $cookie->value();
+header('Set-Cookie: ' . $cookie->setCookieHeader(), false);
+
+// In the ticket endpoint, after checking this user's access to $roomId.
+$cookie = ResumeCookie::forSession($_SESSION['atoms_binding']);
+$grant = $issuer->issueResumable('GameRoom', $roomId, $cookie, 3_600_000,
+    ['client_id' => (string) $userId], ttlMs: 60_000);
+$_SESSION['atoms_grants'][$grant->grantId] = [$roomId, $grant->expiresAtMs];
+$path = '/ws/GameRoom/' . rawurlencode($roomId);
+header('Cache-Control: no-store');
+header('Content-Type: application/json');
+echo json_encode([
+    'initial' => $path . '?ticket=' . $grant->ticket . '&channels=lobby',
+    'resume' => $path . '?ticket=' . $grant->resume,
+], JSON_THROW_ON_ERROR);
+```
+
+**Rust** (application-side, with an `atoms_laravel::Client`)
+
+```rust
+use atoms_laravel::ResumeCookie;
+use std::collections::BTreeMap;
+
+// During login, save cookie.value() in the session and send this Set-Cookie header.
+let cookie = ResumeCookie::for_session(None);
+let set_cookie = cookie.set_cookie_header();
+
+// In the authorized endpoint, load the saved binding for this login.
+let cookie = ResumeCookie::for_session(Some(&saved_binding));
+let claims = BTreeMap::from([("client_id".to_owned(), user_id.to_string())]);
+let grant = client.keys.resumable_ticket("GameRoom", &room_id, &cookie, &claims,
+    60_000, 3_600_000)?;
+let initial = client.ws_url("GameRoom", &room_id, &[("ticket", &grant.ticket), ("channels", "lobby")])?;
+let resume = client.ws_url("GameRoom", &room_id, &[("ticket", &grant.resume)])?;
+```
+
+Configure the URL builder with the public app origin when returning absolute
+URLs. Keep `grant.grant_id` and `grant.expires_at` with the login. Return
+`initial` and `resume` to the browser. A resume URL takes only the `ticket`
+query key. The host restores the original claims, browser parameters and
+accepted channels.
+
+**Browser** (shared by PHP and Rust)
+
+```js
+async function connectRoom(roomId) {
+  const key = 'atoms:GameRoom:' + roomId;
+  let path = sessionStorage.getItem(key);
+  let issued;
+  if (!path) {
+    // This app endpoint authenticates the login and authorizes this room.
+    const response = await fetch('/rooms/' + encodeURIComponent(roomId) + '/socket', { method: 'POST' });
+    if (!response.ok) throw new Error('Room authorization failed');
+    issued = await response.json();
+    path = issued.initial;
+  }
+  const url = new URL(path, location.origin);
+  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const socket = new WebSocket(url);
+  if (issued) socket.addEventListener('open', () => sessionStorage.setItem(key, issued.resume), {once: true});
+  return socket;
+}
+```
+
+A refresh opens a fresh connection and runs the ordinary connect handler
+again. Send current application state from that handler. A duplicated tab
+holding the same resume URL replaces the earlier socket. Independently
+authorized tabs each keep their own connection. The default grace period
+after disconnection is 30 seconds. For a denied resume, remove that room's
+saved URL and request fresh authorization when the user reconnects.
+Use the normal short-lived ticket flow for an unrelated Worker origin.
+
+On logout or a permission change, stop issuing grants for that login and revoke
+each recorded grant before discarding the session. PHP uses
+`$client->revokeGrant('GameRoom', $roomId, $grantId, $expiresAtMs)`.
+Rust uses `client.revoke_grant("GameRoom", &room_id, &grant_id, Some(expires_at)).await?`.
+The expiry argument covers issued tickets still awaiting their first connection.
+Revocation closes an active socket and prevents resume across eviction.
+Expire the cookie and clear tab storage on logout. Clearing browser data alone
+leaves a copied cookie and credential pair usable until the grant is revoked
+or expires.
+
 ### Sending and receiving messages
 
 `Connection` exposes `id()`, `send(string $payload)`, `sendJson(array $payload)`, and `close()`.

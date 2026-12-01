@@ -32,6 +32,7 @@ jobs:
           sudo apt-get install -y redis-server libsqlite3-dev
           composer install --no-interaction --no-progress
           npm ci --prefix cloudflare/worker
+          npm ci --prefix cloudflare/worker/test/browser
           cd rust
           cargo --version
           cargo fetch --locked

@@ -68,3 +68,36 @@ async fn a_remote_exception_in_a_success_envelope_is_typed_by_its_wire_code() {
         "ATOMS-E063: DomainException thrown inside Bookings/id::count: invalid reservation"
     ));
 }
+
+#[tokio::test]
+async fn revoke_grant_uses_server_bearer_and_encodes_initial_expiry() {
+    struct RevokeTransport;
+    #[async_trait]
+    impl Transport for RevokeTransport {
+        async fn send(&self, request: &Request) -> Result<Response, TransportError> {
+            assert_eq!(request.method, "DELETE");
+            assert_eq!(
+                request.url,
+                "https://atoms.example/atoms/Room/room%201/grants?grantId=000102030405060708090a0b0c0d0e0f&admitExpiresAt=1755200060000"
+            );
+            assert_eq!(
+                request.headers["Authorization"],
+                "Bearer Dx6RY9LS43pOQhM4PMdaUWx3lk9mfyiiJZFfJtvl9E0="
+            );
+            response(200, json!({"revoked":true}), None)
+        }
+    }
+    let keys = Keys::from_base64("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
+    let client = Client::new("https://atoms.example", keys, Arc::new(RevokeTransport)).unwrap();
+    assert!(
+        client
+            .revoke_grant(
+                "Room",
+                "room 1",
+                "000102030405060708090a0b0c0d0e0f",
+                Some(1755200060000)
+            )
+            .await
+            .unwrap()
+    );
+}
