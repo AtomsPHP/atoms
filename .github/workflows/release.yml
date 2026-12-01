@@ -84,7 +84,7 @@ jobs:
           set -euo pipefail
           runs="$(gh run list \
             --repo "$GITHUB_REPOSITORY" \
-            --workflow ci.yml \
+            --workflow ci.yml --branch main --event push \
             --commit "$GITHUB_SHA" \
             --status completed \
             --limit 20 \
@@ -116,6 +116,50 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         working-directory: cloudflare/worker
         run: npm run test:package
+
+  publish-rust-crates:
+    name: Publish Rust crates
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: preflight
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: rust-release
+    env:
+      USE_API_TOKEN: ${{ secrets.CRATES_IO_TOKEN != '' }}
+    concurrency:
+      group: rust-crates-io
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: crates
+        name: Refresh the crate list before publishing
+        run: |
+          pending=$(bash rust/release-crates.sh pending)
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+      - name: Get a short-lived crates.io token
+        if: steps.crates.outputs.pending != '' && env.USE_API_TOKEN != 'true'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+      - name: Publish on crates.io
+        if: steps.crates.outputs.pending != ''
+        working-directory: rust
+        env:
+          PENDING_CRATES: ${{ steps.crates.outputs.pending }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CRATES_IO_TOKEN }}
+        run: |
+          read -r -a crates <<< "$PENDING_CRATES"
+          args=()
+          for crate in "${crates[@]}"; do
+            args+=(-p "$crate")
+          done
+          # The Rust CI job already built the unpacked archives. Keep dependency
+          # build scripts out of the step that receives the registry token.
+          cargo publish --locked --no-verify --all-features --registry crates-io "${args[@]}"
 
   publish-npm:
     if: startsWith(github.ref, 'refs/tags/')
@@ -257,6 +301,7 @@ jobs:
       - preflight
       - publish-npm
       - sync-mirrors
+      - publish-rust-crates
     runs-on: ubuntu-latest
     environment: release
     permissions:

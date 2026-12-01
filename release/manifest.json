@@ -1,11 +1,11 @@
 {
     "$schema": "./manifest.schema.json",
     "schema": 1,
-    "version": "0.12.0",
+    "version": "0.12.1",
     "status": "ready",
     "runtime": {
         "package": "@atomsphp/runtime-cloudflare",
-        "version": "0.12.0",
+        "version": "0.12.1",
         "node": "22.12.0",
         "node_tested": [
             "22",
@@ -60,6 +60,17 @@
                 "version": "13",
                 "testbench": "^11.0"
             }
+        ]
+    },
+    "rust": {
+        "crates": [
+            "atoms-wire",
+            "atoms-client",
+            "atoms-callbacks",
+            "atoms-laravel",
+            "atoms-guest",
+            "atoms-harness",
+            "atoms-packager"
         ]
     }
 }

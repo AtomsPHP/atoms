@@ -3,7 +3,7 @@ title: Compatibility
 description: The versions that make up Atoms 0.12 and the toolchain it supports.
 ---
 
-Atoms releases its PHP packages, Worker runtime, and deploy Action together,
+Atoms releases its PHP packages, Rust crates, Worker runtime, and deploy Action together,
 under one version number.
 
 | Component | 0.12 support |
@@ -11,8 +11,8 @@ under one version number.
 | `atoms/core` | `^0.12`; a stable API that grows by addition |
 | `atoms/client`, adapters, testing, rules, CLI | `^0.12` |
 | `atoms/database-illuminate` | `^0.12`, installed inside the Atom through `atoms-composer.json` |
-| `@atomsphp/runtime-cloudflare` | `0.12.0` |
-| Deploy Action | `AtomsPHP/atoms/action@v0.12.0` (the tag never moves) |
+| `@atomsphp/runtime-cloudflare` | `0.12.1` |
+| Deploy Action | `AtomsPHP/atoms/action@v0.12.1` (the tag never moves) |
 
 Keep every component on the same release. If your `atoms/core` version is
 outside the range the runtime supports, the Worker rejects the bundle with
@@ -101,12 +101,12 @@ Illuminate Database 12 and 13, independently of your application's Laravel versi
 
 ## Laravel for Rust and Rust Atoms
 
-The Rust crates are versioned and published on crates.io independently of the
-PHP/npm coordinated release number:
+Starting with 0.12.1, the Rust crates on crates.io use the coordinated Atoms version.
+Atoms 0.12.0 shipped with version 0.1.0 of the Rust crates.
 
 | Component | Version / requirement | Notes |
 |---|---|---|
-| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `0.1.0` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
+| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `0.12.1` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
 | `laravel-rust` | `=0.1.1` | Host framework supported by `atoms-laravel` (imported as `laravel`) |
 | Rust guest ABI | `1` (`wasm32-unknown-unknown`) | Advertised in `atoms-worker/release/rust-abi`; requires a Worker runtime and `atoms/cli` release with Rust guest ABI 1 and `--rust-bundle` support |
 

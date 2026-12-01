@@ -1,7 +1,7 @@
 # Releasing Atoms
 
 `manifest.json` is the machine-readable source of truth for the coordinated
-PHP packages, Cloudflare runtime, deploy Action, and compatibility table.
+PHP packages, Rust crates, Cloudflare runtime, deploy Action, and compatibility table.
 Publication workflows reject a release tag unless its status is `ready`.
 
 `php.tested` lists the host PHP versions CI tests. A Laravel release can set
@@ -9,7 +9,9 @@ Publication workflows reject a release tag unless its status is `ready`.
 Node.js major in `runtime.node_tested`. After changing these fields, run
 `php scripts/release/release.php generate` and `check`.
 
-Use the release tool rather than editing version fields by hand:
+Install the toolchain pinned in `rust/rust-toolchain.toml` and run `cargo fetch --locked`
+in `rust/` before setting a release version. The release tool updates the Cargo workspace,
+internal dependency requirements and lockfile alongside the PHP package manifests.
 
 ```sh
 php scripts/release/release.php check
@@ -34,26 +36,26 @@ preflight passes.
 
 ## Publishing Rust crates
 
-The CI workflow publishes missing versions of `atoms-wire`, `atoms-client`,
-`atoms-callbacks`, `atoms-laravel`, `atoms-guest`, `atoms-harness` and
-`atoms-packager` on a push to `main` after the Rust acceptance and crate
-packaging checks pass. The Rust workspace version and internal dependency
-requirements are in `rust/Cargo.toml`.
-PHP and npm packages use the tagged release workflow described above.
+Starting with 0.12.1, each release tag publishes the crates listed in
+`manifest.json` at the coordinated version. Main CI builds and tests the
+unpacked crate archives. After the tag passes preflight, Cargo publishes the
+missing versions in dependency order and waits for registry index propagation.
+Internal crate dependencies use Cargo's default caret requirement with the
+release version as their minimum. Consumers moving from the original 0.1.0
+crates must update their Cargo requirements to the new minor series.
 
-Before merging the first Rust release, create a short-lived crates.io API
-token with the `publish-new` scope for the crate names listed above. In the
-`AtomsPHP/atoms` GitHub repository, create the `rust-release` environment,
-allow deployments from `main`, and add the token as the environment secret
-`CRATES_IO_TOKEN`. The crates.io account behind that token will own the new
-crates. Later versions can use a token scoped to `publish-update` for those
-crates.
+The `publish-rust-crates` job uses the `rust-release` GitHub environment.
+Allow release tags in that environment. To enable trusted publishing, register
+`AtomsPHP/atoms`, workflow `release.yml`, and environment `rust-release` on
+crates.io for **each** crate. Once all seven are configured, remove the
+environment's `CRATES_IO_TOKEN` secret. Without that secret the workflow uses
+GitHub OIDC to obtain a short-lived crates.io token. While the secret is
+configured, it needs permission to publish updates to the seven crates.
 
-After merging, check the **Publish Rust crates** job in the `main` CI run.
-If publishing stops partway through, fix the reported error and rerun the
-failed job. The workflow checks crates.io again before publishing, so a retry
-skips versions that already arrived. Crates.io may ask you to wait before
-retrying a rate-limited first publish.
+After a partial failure, address the reported error and rerun the failed job
+on the same tag. It skips versions already published and stops on a yanked
+version or an unreadable registry response. The GitHub release is created
+after Cargo, npm, and the Composer mirrors succeed.
 
 Run `bash rust/release-crates.sh check` after fetching the locked Cargo
 dependencies to build the unpacked crate archives without uploading them.

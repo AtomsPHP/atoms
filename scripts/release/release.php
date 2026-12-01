@@ -79,6 +79,11 @@ function checkRelease(string $root): void
         $errors[] = 'php.constraint must remain ^8.3: the frozen core API targets PHP 8.3';
     }
 
+    $workspace = (string) file_get_contents("{$root}/rust/Cargo.toml");
+    if ($workspace !== rustWorkspaceForRelease($workspace, $version)) {
+        $errors[] = "rust/Cargo.toml workspace version and internal requirements must match {$version}";
+    }
+
     $listedPackages = $composer['packages'] ?? null;
     if ($listedPackages !== PACKAGE_NAMES) {
         $errors[] = 'composer.packages must list the eight packages once, in release order';
@@ -253,6 +258,13 @@ function validateCurrentReleaseReferences(string $root, string $version, string 
             }
         }
 
+        preg_match_all('/^(atoms-[a-z-]+) = (?:\{ version = )?"([^"]+)"/m', $contents, $cratePins, PREG_SET_ORDER);
+        foreach ($cratePins as [, $crate, $requirement]) {
+            if ($requirement !== $version) {
+                $errors[] = "{$relativePath} requires {$crate} at {$requirement}; expected {$version}";
+            }
+        }
+
         foreach (outdatedActionTags($contents, $version) as $tag) {
             $errors[] = "{$relativePath} references Action {$tag}; expected v{$version}";
         }
@@ -381,6 +393,33 @@ function setReleaseStatus(string $root, string $status): void
     fwrite(STDOUT, "Release status set to {$status}. Run the release check before committing.\n");
 }
 
+function rustWorkspaceForRelease(string $contents, string $version): string
+{
+    $lines = ["version = \"{$version}\"", '', '[workspace.dependencies]'];
+    foreach (['guest', 'wire', 'client', 'callbacks'] as $crate) {
+        $lines[] = "atoms-{$crate} = { path = \"{$crate}\", version = \"{$version}\" }";
+    }
+    return replaceTaggedBlock(
+        $contents,
+        '# BEGIN generated Atoms versions',
+        '# END generated Atoms versions',
+        implode("\n", $lines),
+    );
+}
+
+function updateRustWorkspace(string $root, string $version): void
+{
+    $path = "{$root}/rust/Cargo.toml";
+    $original = (string) file_get_contents($path);
+    writeTextAtomically($path, rustWorkspaceForRelease($original, $version));
+    // Cargo owns the lockfile. Keep all external dependency versions locked.
+    $process = proc_open(['cargo', 'update', '--workspace', '--offline'], [], $pipes, "{$root}/rust");
+    if (!is_resource($process) || proc_close($process) !== 0) {
+        writeTextAtomically($path, $original);
+        throw new RuntimeException('Could not update rust/Cargo.lock. Install the pinned Rust toolchain and run cargo fetch --locked in rust/ before setting the version.');
+    }
+}
+
 function setReleaseVersion(string $root, string $version, string $status): void
 {
     assertVersion($version);
@@ -427,6 +466,7 @@ function setReleaseVersion(string $root, string $version, string $status): void
     }
     $jsonUpdates[$rootComposerPath] = $rootComposer;
 
+    updateRustWorkspace($root, $version);
     foreach ($jsonUpdates as $path => $data) {
         writeJsonAtomically($path, $data);
     }
@@ -665,7 +705,7 @@ title: Compatibility
 description: The versions that make up Atoms {$releaseLine} and the toolchain it supports.
 ---
 
-Atoms releases its PHP packages, Worker runtime, and deploy Action together,
+Atoms releases its PHP packages, Rust crates, Worker runtime, and deploy Action together,
 under one version number.
 
 | Component | {$releaseLine} support |
@@ -759,12 +799,12 @@ Illuminate Database {$bridgeMajors}, independently of your application's Laravel
 
 ## Laravel for Rust and Rust Atoms
 
-The Rust crates are versioned and published on crates.io independently of the
-PHP/npm coordinated release number:
+Starting with 0.12.1, the Rust crates on crates.io use the coordinated Atoms version.
+Atoms 0.12.0 shipped with version 0.1.0 of the Rust crates.
 
 | Component | Version / requirement | Notes |
 |---|---|---|
-| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `0.1.0` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
+| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `{$version}` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
 | `laravel-rust` | `=0.1.1` | Host framework supported by `atoms-laravel` (imported as `laravel`) |
 | Rust guest ABI | `1` (`wasm32-unknown-unknown`) | Advertised in `atoms-worker/release/rust-abi`; requires a Worker runtime and `atoms/cli` release with Rust guest ABI 1 and `--rust-bundle` support |
 

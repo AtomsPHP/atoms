@@ -9,11 +9,11 @@
     "packages-dev": [
         {
             "name": "atoms/cli",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/cli",
-                "reference": "2ee41b5128a256b5e3d47ab59a37d1160d9b89a5"
+                "reference": "5d929a905bbef2d7edbb9bf1bb338b21bdf48e1f"
             },
             "require": {
                 "atoms/core": "^0.12",
@@ -64,11 +64,11 @@
         },
         {
             "name": "atoms/client",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/client",
-                "reference": "abab95ab8b7df4d1d45357a4767c47e3c1d72ce6"
+                "reference": "30da4548366c45ce6eb40b1db7570a362874940c"
             },
             "require": {
                 "atoms/core": "^0.12",
@@ -121,11 +121,11 @@
         },
         {
             "name": "atoms/core",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/core",
-                "reference": "b8dd9053e0dacf25d00cb993727eed50a5571270"
+                "reference": "64665057aeb9e6bed000c6db6cf96f5f0fe922e8"
             },
             "require": {
                 "ext-pdo": "*",
@@ -167,11 +167,11 @@
         },
         {
             "name": "atoms/database-illuminate",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/database-illuminate",
-                "reference": "697c1aaa86c1b4197e0389d9a39b68ee61ca8719"
+                "reference": "b7f95369af2e6dacfa514f4da286a41f40df98f0"
             },
             "require": {
                 "atoms/core": "^0.12",
@@ -215,11 +215,11 @@
         },
         {
             "name": "atoms/laravel",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/laravel",
-                "reference": "ac5195dbef57159420006c6f054ccdbab825ea43"
+                "reference": "7176bf753122dfa9a3298c28d9d25014da5ce57a"
             },
             "require": {
                 "atoms/client": "^0.12",
@@ -283,11 +283,11 @@
         },
         {
             "name": "atoms/phpstan-rules",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/phpstan-rules",
-                "reference": "15aecf5da83c90061985e202dc75c24aa26677f0"
+                "reference": "a1abfd72fbad5a6c29188c808bb1ed88f480b874"
             },
             "require": {
                 "atoms/core": "^0.12",
@@ -334,11 +334,11 @@
         },
         {
             "name": "atoms/symfony",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/symfony",
-                "reference": "7f652dc6160552dcfe86ace7779f1e7a4deabbfa"
+                "reference": "558bce4aabf0ca7b84c62eb6e6af1529f2ed444d"
             },
             "require": {
                 "atoms/client": "^0.12",
@@ -402,11 +402,11 @@
         },
         {
             "name": "atoms/testing",
-            "version": "0.12.0",
+            "version": "0.12.1",
             "dist": {
                 "type": "path",
                 "url": "packages/testing",
-                "reference": "65f514fc1a0f2cb7a875c847e8a062b3c4f4ed77"
+                "reference": "ac828f6543b19ac0b078f9e7408f170d8bf17f87"
             },
             "require": {
                 "atoms/core": "^0.12",

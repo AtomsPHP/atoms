@@ -4,18 +4,21 @@ members = ["wire", "client", "callbacks", "laravel", "example", "guest", "counte
 
 [workspace.package]
 edition = "2024"
-version = "0.1.0"
 rust-version = "1.99"
 license = "MIT"
 publish = false
 repository = "https://github.com/AtomsPHP/atoms"
 readme = "README.md"
 
+# BEGIN generated Atoms versions
+version = "0.12.1"
+
 [workspace.dependencies]
-atoms-guest = { path = "guest", version = "0.1.0" }
-atoms-wire = { path = "wire", version = "0.1.0" }
-atoms-client = { path = "client", version = "0.1.0" }
-atoms-callbacks = { path = "callbacks", version = "0.1.0" }
+atoms-guest = { path = "guest", version = "0.12.1" }
+atoms-wire = { path = "wire", version = "0.12.1" }
+atoms-client = { path = "client", version = "0.12.1" }
+atoms-callbacks = { path = "callbacks", version = "0.12.1" }
+# END generated Atoms versions
 laravel = { package = "laravel-rust", version = "=0.1.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }

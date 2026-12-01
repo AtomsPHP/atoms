@@ -1,9 +1,16 @@
 # Changelog
 
 All notable changes to Atoms are documented here. The eight Composer packages,
-the Cloudflare runtime, and deploy Action use one coordinated version.
+the seven Rust crates, the Cloudflare runtime, and deploy Action use one coordinated version.
 
 ## [Unreleased]
+
+## [0.12.1] - 2026-12-01
+
+- The seven Rust crates now use the same version and release tag as the Atoms
+  CLI, Cloudflare runtime and deploy Action. To upgrade from 0.1.0, change
+  your Atoms dependencies in `Cargo.toml` to `"0.12.1"`. The Rust APIs and
+  guest ABI 1 are unchanged.
 
 ## [0.12.0] - 2026-12-01
 
@@ -689,3 +696,5 @@ deploy workflow, and the Cloudflare Durable Object PHP runtime.
 [0.11.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.11.0
 
 [0.12.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.12.0
+
+[0.12.1]: https://github.com/AtomsPHP/atoms/releases/tag/v0.12.1
