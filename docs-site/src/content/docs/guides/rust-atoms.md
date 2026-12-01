@@ -29,7 +29,7 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-atoms-guest = "0.1.0"
+atoms-guest = "0.12.1"
 ```
 
 Place an `atom.json` descriptor beside `Cargo.toml` and numbered SQL migrations in `migrations/`:
@@ -132,7 +132,7 @@ Add the native test harness and Tokio test runner to your Atom crate:
 
 ```toml title="Cargo.toml"
 [dev-dependencies]
-atoms-harness = "0.1.0"
+atoms-harness = "0.12.1"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 

@@ -134,7 +134,7 @@ release (match your installed `atoms/cli` version, or run the exact command
 printed by [ATOMS-E108](/reference/errors/#atoms-e108)):
 
 ```bash
-npm exec --yes --package=@atomsphp/runtime-cloudflare@0.12.0 -- \
+npm exec --yes --package=@atomsphp/runtime-cloudflare@0.12.1 -- \
   atoms-runtime-cloudflare upgrade atoms-worker
 cd atoms-worker
 npm ci
@@ -156,7 +156,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: AtomsPHP/atoms/action@v0.12.0
+      - uses: AtomsPHP/atoms/action@v0.12.1
         with:
           environment: production
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -166,7 +166,7 @@ jobs:
 
 Use the tag or commit SHA that matches your runtime, and set `worker-directory`
 if your Worker lives somewhere other than `atoms-worker/`. The [Action's
-README](https://github.com/AtomsPHP/atoms/blob/v0.12.0/action/README.md)
+README](https://github.com/AtomsPHP/atoms/blob/v0.12.1/action/README.md)
 documents every input and how to scope the API token.
 
 The `shared-secret` input sets the Worker's shared secret after the deploy

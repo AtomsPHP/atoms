@@ -24,7 +24,7 @@ Enable the `database` (or `database-sqlite`) and/or `redis` feature on `atoms-la
 ```toml title="Cargo.toml"
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.1", default-features = false }
-atoms-laravel = { version = "0.1.0", features = ["database-sqlite"] }
+atoms-laravel = { version = "0.12.1", features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 ```

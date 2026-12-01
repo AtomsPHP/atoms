@@ -2,7 +2,22 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-crates=(atoms-wire atoms-client atoms-callbacks atoms-laravel atoms-guest atoms-harness atoms-packager)
+manifest=../release/manifest.json
+version=$(jq -er '.version' "$manifest")
+metadata=$(cargo metadata --locked --no-deps --format-version 1)
+# Check Cargo's resolved workspace against the release inventory before packaging or publishing.
+jq -e --slurpfile release "$manifest" '
+    [.packages[] | select(.publish == ["crates-io"])] as $public |
+    $release[0].rust.crates as $names |
+    ($names | length > 0) and (($public | map(.name) | sort) == ($names | sort)) and
+    all($public[]; .version == $release[0].version) and
+    all($public[].dependencies[] | select(.kind != "dev" and (.name as $n | $names | index($n)));
+        .req == ("^" + $release[0].version))
+' <<< "$metadata" >/dev/null || {
+    echo "Cargo package names, versions or dependency requirements differ from $manifest." >&2
+    exit 1
+}
+mapfile -t crates < <(jq -r '.rust.crates[]' "$manifest")
 
 case "${1:-}" in
     check)
@@ -14,11 +29,8 @@ case "${1:-}" in
         CARGO_PROFILE_DEV_DEBUG=0 cargo package --locked --offline --all-features "${args[@]}"
         ;;
     pending)
-        metadata=$(cargo metadata --locked --no-deps --format-version 1)
         pending=()
         for crate in "${crates[@]}"; do
-            version=$(jq -er --arg crate "$crate" \
-                '.packages[] | select(.name == $crate and .publish == ["crates-io"]) | .version' <<< "$metadata")
             entry=$(mktemp)
             status=$(curl --silent --show-error --retry 3 --max-time 15 \
                 --output "$entry" --write-out '%{http_code}' \
