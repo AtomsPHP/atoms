@@ -21,7 +21,7 @@ Match the directory's case to its namespace, such as `GameRoom/Support/ScoreBoar
 
 An Atom can use its own database, configuration, timers, outbound HTTP, and WebSockets, and it can [call back into your application](/guides/callbacks/) with `app()` and `dispatch()`. It cannot use your Laravel container, Doctrine entity manager, filesystem, sessions, or any other service from your framework.
 
-You can also author an Atom in Rust with `atoms-guest`, compiled to `wasm32-unknown-unknown` and packaged with `atoms-packager`. It runs inside the same Durable Object host with explicit capabilities and no ambient WASI, clock, filesystem, or network imports. See [Rust Atoms](/guides/rust-atoms/).
+You can also write an Atom in Rust with `atoms-guest`, compiled to `wasm32-unknown-unknown` and packaged with `atoms-packager`. Like a PHP Atom, each instance runs in its own SQLite-backed Durable Object, with explicit capabilities and no ambient WASI, clock, filesystem, or network imports. See [Rust Atoms](/guides/rust-atoms/).
 
 ## App-side: inside your application
 

@@ -31,7 +31,7 @@ $count = Atoms::get(GameRoom::class, 'room-42')->join('ada');
 
 ## What the framework gives you
 
-Durable Objects are normally written in TypeScript, but Atoms lets you write them in ordinary PHP alongside your monolith code—or in Rust compiled to WebAssembly (`wasm32-unknown-unknown`). At deploy time, Atoms bundles only your PHP Atom classes, shared Atom code, and the dependencies declared in `atoms-composer.json` (plus any precompiled Rust Atom artifacts)—the rest of your application stays on your host. A Worker can host PHP Atoms, Rust Atoms, or both languages together on the same Durable Object runtime.
+Durable Objects are normally written in TypeScript, but Atoms lets you write them in ordinary PHP alongside your monolith code—or in Rust compiled to WebAssembly (`wasm32-unknown-unknown`). At deploy time, Atoms bundles only your PHP Atom classes, shared Atom code, and the dependencies declared in `atoms-composer.json` (plus any precompiled Rust Atom artifacts)—the rest of your application stays on your host. A Worker can serve PHP Atoms, Rust Atoms, or both languages together.
 
 ## Where to go next
 

@@ -3,9 +3,9 @@ title: Rust Atoms
 description: Write, test, package, and deploy SQLite-backed Rust Atoms on Cloudflare Durable Objects, standalone or alongside PHP Atoms.
 ---
 
-You can author an Atom in Rust, compile it to `wasm32-unknown-unknown`, and run it inside the same SQLite-backed Cloudflare Durable Object host used by PHP Atoms.
+You can write an Atom in Rust, compile it to `wasm32-unknown-unknown`, and deploy it to Cloudflare as a SQLite-backed Durable Object.
 
-A Worker can host PHP Atoms only, Rust Atoms only (without bundling a PHP interpreter), or both languages side by side. Any Atoms client—Laravel, Laravel for Rust, Symfony, or plain PHP—calls a Rust Atom with the same wire protocol, bearer authentication, callbacks, and WebSocket tickets it uses for PHP Atoms.
+Each instance gets its own Durable Object and SQLite database, with the same capabilities as a PHP Atom—single-turn serialization, signed callbacks, outbound HTTP, timers, and hibernatable WebSockets. A Worker can serve Rust Atoms on their own (without bundling a PHP interpreter) or alongside PHP Atoms, and any Atoms client—Laravel, Laravel for Rust, Symfony, or plain PHP—calls them over the same wire protocol.
 
 A working reference implementation lives in [`rust/counter/`](https://github.com/AtomsPHP/atoms/tree/main/rust/counter).
 
