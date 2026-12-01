@@ -26,59 +26,11 @@ class GameRoom extends Atom
 $count = Atoms::get(GameRoom::class, 'room-42')->join('ada');
 ```
 
-No connection pool, no cache invalidation, no distributed lock. The object *is*
-the consistency boundary.
+## Getting started
 
-## Status
+Atoms is pre-1.0 and self-hosted: you deploy the Worker runtime to your own Cloudflare account. It ships with adapters for Laravel and Symfony, and can also be used from plain PHP.
 
-**Pre-1.0. Releases are coordinated across the PHP packages, Worker runtime,
-and deploy Action.**
-
-- `release/manifest.json` is the version source inside the repository; release
-  tags are the source of truth for registry availability. Applications install
-  the eight packages from Packagist and the matching Worker template from npm.
-- The Cloudflare runtime is validated by its conformance suite locally and
-  against a real deployed Worker. It is not a managed service; you deploy it
-  to your own account.
-- `app()`, `dispatch()`, `broadcast()`, WebSockets and timers/alarms are
-  implemented in the Worker runtime. The one remaining typed
-  `AtomsNotSupported` surface is the permanently-unsupported corner of the
-  `db()->pdo()` shim (see `cloudflare/worker/php/README.md` §Documented leaks
-  and limits) — a restriction, not a stub.
-- `atoms/client`, `atoms/cli`, the Laravel adapter, the Symfony bundle, and the
-  plain-PHP integration all target the self-hosted Cloudflare Worker contract.
-- Every public API may change until 1.0 except `atoms/core`, which is frozen
-  and only grows.
-
-## Layout
-
-| Directory | Contents |
-|---|---|
-| [`packages/`](packages/) | The eight PHP packages — see the table below |
-| [`cloudflare/`](cloudflare/) | The Cloudflare Worker runtime: a PHP interpreter in WebAssembly parked inside a SQLite-backed Durable Object, plus its spec, conformance suite and licence files |
-| [`docs/`](docs/) | Architecture and contracts: [`conventions.md`](docs/conventions.md) (normative), [`adapters.md`](docs/adapters.md) (the contracts each host adapter supplies and the conformance suite), [`cloudflare-toolchain.md`](docs/cloudflare-toolchain.md) (deploy, runtime auth, bundles), [`two-worlds.md`](docs/two-worlds.md), [`errors.md`](docs/errors.md) |
-| [`action/`](action/) | The deploy GitHub Action |
-| [`tests/`](tests/) | Cross-package integration tests |
-| [`site/`](site/) | The public marketing site (Astro) |
-
-| Package | Purpose |
-|---|---|
-| `atoms/core` | The frozen runtime API: `Atom` base class, serialization, migrations, error catalog. Framework-free, PHP 8.3. |
-| `atoms/client` | Framework-agnostic monolith SDK: stub proxies, RPC transport, callback kernel. |
-| `atoms/laravel` | Laravel adapter: service provider, `Atoms` facade, queue bridge, Artisan wrappers. |
-| `atoms/symfony` | Supported Symfony bundle: DI, route loader, Messenger bridge, and console wrappers. |
-| `atoms/testing` | `AtomHarness` and fakes for fast, infrastructure-free tests. |
-| `atoms/phpstan-rules` | Boundary enforcement in your IDE and CI. |
-| `atoms/cli` | The `atoms` binary: `init`, `make:atom`, `validate`, `build`, `deploy`, `dev`, `status`, `diff`, `rollback`, `secrets:*`, `ai:install`. |
-| `atoms/database-illuminate` | The Laravel query builder and Eloquent models against an Atom's own SQLite database (optional, ships inside the Atom bundle via `atoms-composer.json`). |
-
-Every failure in every package carries a stable `ATOMS-E###` code and a fix
-line — see [`docs/errors.md`](docs/errors.md).
-
-## Install
-
-Laravel applications install the adapter and its CLI, then scaffold the
-release-matched Worker directory and commit it:
+In a Laravel app, install the packages and scaffold the Worker directory:
 
 ```sh
 composer require atoms/laravel:^0.11
@@ -87,62 +39,85 @@ php artisan atoms:install
 npm exec --yes --package=@atomsphp/runtime-cloudflare@0.11.0 -- \
   atoms-runtime-cloudflare init atoms-worker
 cd atoms-worker && npm ci && cd ..
-git add atoms-worker
 ```
 
-The complete Laravel, Symfony and plain-PHP paths live at
-[docs.atomsphp.dev](https://docs.atomsphp.dev). The maintained Laravel example
-is in [`examples/laravel/`](examples/laravel/).
-
-## Working in this repository
-
-The PHP half, from the repo root:
+Commit `atoms-worker/` to your repository. From there, you can run your Atoms locally (no Cloudflare account required) or deploy them to Cloudflare:
 
 ```sh
-composer install                     # one root install for all packages
-composer test                        # all suites
-composer test -- --testsuite=core    # one package
-composer stan                        # phpstan across packages/*/src
-packages/cli/bin/atoms               # run the CLI from source
+vendor/bin/atoms dev
+vendor/bin/atoms deploy
 ```
 
-The Cloudflare half, from `cloudflare/worker`:
+For full setup guides (Laravel, Symfony, and plain PHP), WebSockets, callbacks, and testing, see [docs.atomsphp.dev](https://docs.atomsphp.dev). Working sample apps live in [`examples/laravel/`](examples/laravel/) and [`examples/plain-php/`](examples/plain-php/).
+
+## Project structure
+
+This monorepo contains both the PHP framework packages and the Cloudflare Worker runtime.
+
+| Directory | Description |
+|---|---|
+| [`packages/`](packages/) | The PHP packages published to Packagist |
+| [`cloudflare/`](cloudflare/) | The Cloudflare Worker runtime, runtime spec, and conformance suite |
+| [`examples/`](examples/) | Sample Laravel and plain-PHP applications |
+| [`docs/`](docs/) | Internal architecture docs, conventions, and error catalog |
+| [`docs-site/`](docs-site/) | Documentation site source ([docs.atomsphp.dev](https://docs.atomsphp.dev)) |
+| [`action/`](action/) | GitHub Action for deploying Atoms |
+| [`site/`](site/) | Marketing site source |
+| [`tests/`](tests/) | Cross-package integration tests |
+
+### PHP packages
+
+| Package | Description |
+|---|---|
+| [`atoms/core`](packages/core/) | Core runtime API (`Atom` base class, database interface, serialization, migrations, error codes). |
+| [`atoms/client`](packages/client/) | Framework-agnostic client SDK for calling Atoms and handling callbacks. |
+| [`atoms/laravel`](packages/laravel/) | Laravel integration: service provider, `Atoms` facade, queue bridge, and Artisan commands. |
+| [`atoms/symfony`](packages/symfony/) | Symfony bundle: DI configuration, routing, Messenger bridge, and console commands. |
+| [`atoms/cli`](packages/cli/) | The `atoms` CLI (`init`, `make:atom`, `validate`, `build`, `dev`, `deploy`, `status`, `rollback`, `secrets:*`). |
+| [`atoms/testing`](packages/testing/) | `AtomHarness` and fakes for testing Atoms locally without a Worker. |
+| [`atoms/phpstan-rules`](packages/phpstan-rules/) | PHPStan rules that catch invalid code across the monolith/Atom boundary. |
+| [`atoms/database-illuminate`](packages/database-illuminate/) | Optional package to use Laravel's query builder and Eloquent inside an Atom. |
+
+## Working on this repository
+
+You don't need a Cloudflare account to run any of the test suites locally.
+
+### PHP packages
+
+From the repository root:
 
 ```sh
-npm ci                               # deps, and stages the PHP runtime
-npm run bundle                       # build the worker bundle
-npx wrangler dev                     # serves on 127.0.0.1:8787
+composer install
+composer test
+composer stan
+```
 
-# in another terminal:
+To run a single package's tests:
+
+```sh
+composer test -- --testsuite=core
+```
+
+### Cloudflare Worker
+
+From `cloudflare/worker`:
+
+```sh
+npm ci
+npm run bundle
+npx wrangler dev
+```
+
+Then run the conformance suite in another terminal:
+
+```sh
 ATOMS_BASE_URL=http://127.0.0.1:8787 node test/conformance.mjs
 ```
 
-The full conformance suite must pass. Several checks wait out real Durable
-Object eviction, so the run takes a few minutes. **No Cloudflare account is
-needed for any of this.**
+`npm ci` downloads the WebAssembly PHP runtime from npm and stages it into a gitignored directory. A few conformance checks wait for Durable Object eviction, so a full run takes a few minutes.
 
-The PHP interpreter is not in this repository. `npm ci` fetches it from
-WordPress Playground's own npm package and stages it into a gitignored
-`worker/.php-wasm/` after verifying its hashes.
+## Contributing & license
 
-One GitHub Actions workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
-covers both halves: the PHP suites on 8.3–8.6, static analysis,
-and the Worker conformance suite on PHP 8.3, 8.4, and 8.5 under a local `wrangler dev`.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for development guidelines and [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
 
-## Licensing and third-party components
-
-Atoms-authored source is **MIT**, granted by [`LICENSE`](LICENSE) and
-[`cloudflare/LICENSE-MIT`](cloudflare/LICENSE-MIT). The PHP/WebAssembly
-interpreter is fetched from WordPress Playground's npm package rather than
-committed here. Its component licenses, exact version, hashes, and source
-provenance are recorded in
-[`cloudflare/THIRD_PARTY_NOTICES.md`](cloudflare/THIRD_PARTY_NOTICES.md) and
-[`cloudflare/corresponding-source/`](cloudflare/corresponding-source/).
-
-## More
-
-- [`AGENTS.md`](AGENTS.md) — the workspace guidance (coding agents read this
-  first; humans get the map faster from it than from anywhere else)
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to build, test and propose changes
-- [`SECURITY.md`](SECURITY.md) — reporting a vulnerability
-- <https://github.com/AtomsPHP/atoms>
+Atoms is licensed under the [MIT License](LICENSE). License details for the upstream WebAssembly PHP runtime and other third-party components are listed in [`cloudflare/THIRD_PARTY_NOTICES.md`](cloudflare/THIRD_PARTY_NOTICES.md).
