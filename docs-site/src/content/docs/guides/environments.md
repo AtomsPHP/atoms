@@ -75,8 +75,10 @@ is unset, and `atoms dev` warns and starts without a callback URL.
 
 ## Framework commands
 
-`php artisan atoms:deploy` and `bin/console atoms:deploy` read the same sources
-as `vendor/bin/atoms`, and ignore your application's `.env`. Set deployment
+`php artisan atoms:deploy`, `bin/console atoms:deploy`, and Laravel for Rust's
+`atoms:deploy` (along with `atoms:dev`, `atoms:status`, and `atoms:rollback`,
+when `CallerEnv::capture()` runs at startup) read the same sources as
+`vendor/bin/atoms`, and ignore your application's `.env`. Set deployment
 values in your shell, in CI, or in `.env.atoms.<environment>`.
 
 ## Custom domains

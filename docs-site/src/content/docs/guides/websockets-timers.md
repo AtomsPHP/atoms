@@ -201,3 +201,19 @@ $url = $app->client()->wsUrl(GameRoom::class, $roomId, [
     'ticket' => (string) $ticket,
 ]);
 ```
+
+## Minting tickets in Laravel for Rust
+
+In a [Laravel for Rust](/getting-started/laravel-rust/) application, inject `atoms_laravel::Client`, mint the ticket through `client.keys.ticket()`, and build the URL with `client.ws_url()`:
+
+```rust
+use std::collections::BTreeMap;
+
+let claims = BTreeMap::from([("client_id".to_owned(), user_id.to_owned())]);
+let ticket = client.keys.ticket("GameRoom", &room_id, &claims, 60_000)?;
+let url = client.ws_url(
+    "GameRoom",
+    &room_id,
+    &[("channels", "lobby"), ("ticket", &ticket.value)],
+)?;
+```

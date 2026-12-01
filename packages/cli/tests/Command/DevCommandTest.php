@@ -88,6 +88,38 @@ final class DevCommandTest extends TestCase
         }
     }
 
+    public function testNoBuildChecksRustAndOptionalPhpVersionsBeforeStartingWrangler(): void
+    {
+        foreach ([
+            ['1', '1', '', true],
+            ['1', '1', "// Atoms Worker PHP 8.3.32\n", true],
+            ['1', '1', "// Atoms Worker PHP 8.4.23\n", false],
+            ['1', '2', '', false],
+            ['2', '2', '', false],
+            ['1', null, '', false],
+        ] as [$stagedAbi, $installedAbi, $phpHeader, $compatible]) {
+            $dir = $this->workerDir();
+            mkdir($dir . '/release');
+            if ($installedAbi !== null) {
+                file_put_contents($dir . '/release/rust-abi', $installedAbi);
+            }
+            file_put_contents($dir . '/' . BundleStager::OUTPUT, "// Atoms Worker Rust ABI {$stagedAbi}\n" . $phpHeader);
+            $wrangler = new FakeWrangler();
+            $tester = $this->execute($dir, $wrangler);
+            self::assertSame($compatible ? 0 : 1, $tester->getStatusCode(), $tester->getDisplay());
+            if ($compatible) {
+                self::assertStringContainsString('Worker Rust ABI: 1 (staged bundle)', $tester->getDisplay());
+                if ($phpHeader !== '') {
+                    self::assertStringContainsString('Worker PHP: 8.3.32 (staged bundle)', $tester->getDisplay());
+                }
+            } else {
+                self::assertStringContainsString('ATOMS-E115', $tester->getDisplay());
+                self::assertFileDoesNotExist($dir . '/.dev.vars');
+                self::assertSame([], $wrangler->calls);
+            }
+        }
+    }
+
     public function testActiveOwnerIsRefusedBeforeCreatingSecrets(): void
     {
         $dir = $this->workerDir();

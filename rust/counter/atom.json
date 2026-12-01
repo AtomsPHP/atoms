@@ -1,0 +1,107 @@
+{
+  "type": "RustCounter",
+  "rust_abi": 1,
+  "methods": {
+    "increment": {
+      "args": [
+        "int"
+      ],
+      "result": "int"
+    },
+    "getValue": {
+      "args": [],
+      "result": "int"
+    },
+    "rollback": {
+      "args": [],
+      "result": "null"
+    },
+    "trap": {
+      "args": [],
+      "result": "null"
+    },
+    "failAfterWrite": {
+      "args": [],
+      "result": "null"
+    },
+    "reserved": {
+      "args": [],
+      "result": "list"
+    },
+    "wideRead": {
+      "args": [],
+      "result": "list"
+    },
+    "wideText": {
+      "args": [],
+      "result": "string"
+    },
+    "config": {
+      "args": [
+        "string"
+      ],
+      "result": "json"
+    },
+    "app": {
+      "args": [
+        "string",
+        "list"
+      ],
+      "result": "json"
+    },
+    "job": {
+      "args": [
+        "string",
+        "map",
+        "bool"
+      ],
+      "result": "null"
+    },
+    "http": {
+      "args": [
+        "string"
+      ],
+      "result": "map"
+    },
+    "schedule": {
+      "args": [
+        "string",
+        "int"
+      ],
+      "result": "null"
+    },
+    "scheduledAt": {
+      "args": [
+        "string"
+      ],
+      "result": "json"
+    },
+    "cancel": {
+      "args": [
+        "string"
+      ],
+      "result": "null"
+    },
+    "broadcast": {
+      "args": [
+        "string",
+        "json"
+      ],
+      "result": "null"
+    }
+  },
+  "capabilities": [
+    "sql",
+    "config",
+    "app",
+    "jobs",
+    "http",
+    "timers",
+    "websocket",
+    "broadcast"
+  ],
+  "websocket": true,
+  "migrations": [
+    "migrations/001_counter.sql"
+  ]
+}

@@ -1,0 +1,16 @@
+[package]
+name = "atoms-wire"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme.workspace = true
+description = "Wire types and exact integer serialization for Atoms"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+time = { version = "0.3", default-features = false, features = ["parsing", "formatting", "macros"] }
+serde-value = "0.7"

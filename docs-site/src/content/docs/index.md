@@ -31,11 +31,11 @@ $count = Atoms::get(GameRoom::class, 'room-42')->join('ada');
 
 ## What the framework gives you
 
-Durable Objects are normally written in TypeScript, but Atoms lets you write them in ordinary PHP alongside your monolith code. At deploy time, Atoms bundles only your Atom classes, shared Atom code, and the dependencies declared in `atoms-composer.json`—the rest of your application stays on your host. A PHP interpreter compiled to WebAssembly executes that bundle inside a Durable Object.
+Durable Objects are normally written in TypeScript, but Atoms lets you write them in ordinary PHP alongside your monolith code—or in Rust compiled to WebAssembly (`wasm32-unknown-unknown`). At deploy time, Atoms bundles only your PHP Atom classes, shared Atom code, and the dependencies declared in `atoms-composer.json` (plus any precompiled Rust Atom artifacts)—the rest of your application stays on your host. A Worker can serve PHP Atoms, Rust Atoms, or both languages together.
 
 ## Where to go next
 
-Start with [Install](/getting-started/install/) for requirements, packages, and the Worker runtime, then follow the quickstart for your framework of choice: [Laravel](/getting-started/laravel/), [Symfony](/getting-started/symfony/), or [plain PHP](/getting-started/plain-php/).
+Start with [Install](/getting-started/install/) for requirements, packages, and the Worker runtime, then follow the quickstart for your host of choice: [Laravel](/getting-started/laravel/), [Laravel for Rust](/getting-started/laravel-rust/), [Symfony](/getting-started/symfony/), or [plain PHP](/getting-started/plain-php/). To author an Atom in Rust, see [Rust Atoms](/guides/rust-atoms/).
 
 Atoms has some core concepts you should know about. [The two worlds](/concepts/two-worlds/) explains which code runs inside an Atom and which runs in your application, and [lifecycle and persistence](/concepts/lifecycle/) covers turns, storage, and eviction.
 

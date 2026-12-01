@@ -123,15 +123,18 @@ final class ProcessWrangler implements Wrangler
      */
     private function childEnv(CloudflareTarget $target): array
     {
-        $env = getenv();
+        $caller = getenv();
+        // Forward Wrangler's authentication modes explicitly. The process
+        // runner already inherits unrelated values such as PATH and HOME.
+        $env = array_intersect_key($caller, ProcessRunner::CLOUDFLARE_AUTH_ENV);
 
         // Atoms is scripted; Wrangler's interactive prompts and telemetry pings
         // have no one to answer them. This is also what keeps the credential
         // handoff fail-fast: with no token and no login session, Wrangler in a
         // non-interactive environment errors saying so rather than blocking on
         // an OAuth browser round trip that a headless run could never complete.
-        $env['CI'] ??= 'true';
-        $env['WRANGLER_SEND_METRICS'] ??= 'false';
+        $env['CI'] = $caller['CI'] ?? 'true';
+        $env['WRANGLER_SEND_METRICS'] = $caller['WRANGLER_SEND_METRICS'] ?? 'false';
 
         return [...$env, ...$target->credentialEnv()];
     }

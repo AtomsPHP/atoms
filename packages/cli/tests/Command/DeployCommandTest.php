@@ -15,6 +15,8 @@ use Atoms\Cli\Release\RuntimeVersion;
 use Atoms\Cli\Tests\Support\FakeProcessRunner;
 use Atoms\Cli\Tests\Support\FakeWrangler;
 use Atoms\Cli\Tests\TestCase;
+use Atoms\Errors\ErrorCatalog;
+use Atoms\Errors\ErrorCode;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class DeployCommandTest extends TestCase
@@ -94,6 +96,80 @@ final class DeployCommandTest extends TestCase
         putenv('CLOUDFLARE_API_TOKEN');
         putenv(CloudflareTarget::CALLBACK_VAR);
         parent::tearDown();
+    }
+
+    public function testRustArtifactIsValidatedBeforeWranglerAndCredentialsStayOutOfThePackager(): void
+    {
+        $root = $this->tempCopy('sample-app');
+        $dir = $this->workerDir();
+        $artifact = $root . '/counter.atmr';
+        $runner = new FakeProcessRunner(onPath: ['atoms-packager' => '/tools/atoms-packager']);
+        $wrangler = new FakeWrangler();
+        $tester = new CommandTester($this->deployCommand($wrangler, $runner));
+        $options = ['--root' => $root, '--env' => 'production', '--worker-dir' => $dir, '--rust-bundle' => $artifact, '--dry-run' => true];
+
+        $diagnostic = ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => 'artifact SHA-256 mismatch']);
+        $runner->result = new ProcessResult(1, '', "\n" . $diagnostic . "\n");
+        self::assertSame(1, $tester->execute($options));
+        self::assertContains($diagnostic, explode("\n", $tester->getDisplay(true)));
+        self::assertSame([], $wrangler->calls);
+
+        $runner->result = new ProcessResult(0, '', '');
+        self::assertSame(0, $tester->execute($options), $tester->getDisplay());
+        self::assertSame(['/tools/atoms-packager', 'stage', $artifact, '--worker', $dir], $runner->runs[1]['command']);
+        self::assertArrayNotHasKey('CLOUDFLARE_API_TOKEN', $runner->runs[1]['env']);
+        self::assertSame('cf-token', $wrangler->lastCall('deploy')['target']->credentialEnv()['CLOUDFLARE_API_TOKEN']);
+    }
+
+    public function testMixedStagingKeepsThePreviousEntryUntilEveryGuestIsValidated(): void
+    {
+        $root = $this->tempCopy('sample-app');
+        $dir = $this->workerDir();
+        $entry = $dir . '/' . BundleStager::OUTPUT;
+        $previous = (string) file_get_contents($entry);
+        $phpBundle = $this->bundleFile();
+        $manifest = $root . '/php-manifest.json';
+        $one = $root . '/first.atmr';
+        $two = $root . '/second.atmr';
+        $runner = new FakeProcessRunner(onPath: ['node' => '/tools/node', 'atoms-packager' => '/tools/atoms-packager']);
+        $temporary = null;
+        $runner->resultFor = static function (array $command) use ($one, $two, $phpBundle, $manifest, $entry, $previous, $dir, &$temporary): ProcessResult {
+            if ($command[0] === '/tools/node') {
+                self::assertSame([$phpBundle, $manifest], \array_slice($command, 2, 2));
+                $temporary = $command[4];
+                self::assertSame($dir . '/src', \dirname($temporary));
+                self::assertNotSame($entry, $temporary);
+                file_put_contents($temporary, "// Atoms Worker PHP 8.3.32\n// Atoms types []\n");
+
+                return new ProcessResult(0, '', '');
+            }
+            self::assertSame(['/tools/atoms-packager', 'stage', $one, $two, '--worker', $dir, '--php', $temporary], $command);
+            self::assertFileExists($temporary);
+            self::assertSame($previous, file_get_contents($entry));
+
+            return new ProcessResult(1, '', 'incompatible second guest');
+        };
+        $wrangler = new FakeWrangler();
+        $tester = new CommandTester($this->deployCommand($wrangler, $runner));
+        $status = $tester->execute([
+            '--root' => $root, '--env' => 'production', '--worker-dir' => $dir,
+            '--bundle' => $phpBundle, '--manifest' => $manifest, '--rust-bundle' => [$one, $two], '--dry-run' => true,
+        ]);
+        self::assertSame(1, $status);
+        self::assertContains(
+            ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => 'incompatible second guest']),
+            explode("\n", $tester->getDisplay(true)),
+        );
+        self::assertSame([], $wrangler->calls);
+        self::assertSame($previous, file_get_contents($entry));
+        self::assertIsString($temporary);
+        self::assertFileDoesNotExist($temporary);
+        foreach ($runner->runs as $run) {
+            self::assertArrayNotHasKey('CLOUDFLARE_API_TOKEN', $run['env']);
+            self::assertArrayNotHasKey('CLOUDFLARE_ACCOUNT_ID', $run['env']);
+            self::assertArrayNotHasKey('ATOMS_SHARED_SECRET', $run['env']);
+            self::assertArrayNotHasKey('ATOMS_SHARED_SECRET_PREVIOUS', $run['env']);
+        }
     }
 
     public function testDryRunUsesTheSameResolvedTargetAndConfigurationAsDeploy(): void

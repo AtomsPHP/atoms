@@ -11,7 +11,9 @@ An Atom instance is identified by its class and an ID you choose. From your appl
 $count = Atoms::get(GameRoom::class, 'room-42')->join('ada');
 ```
 
-Every call with the same class and ID reaches the same instance and the same SQLite database. Calling an ID for the first time creates the instance. Inside the Atom, the ID is available as `$this->id`.
+Every call with the same class (or wire type) and ID reaches the same instance and the same SQLite database. Calling an ID for the first time creates the instance. Inside a PHP Atom, the ID is available as `$this->id`; in a [Rust Atom](/guides/rust-atoms/), it arrives in `event["atom"]["id"]`.
+
+The host also records whether a populated Atom ID belongs to the PHP runtime or the Rust Wasm runtime (`rust-wasm`). Invoking an existing ID whose stored state belongs to the other runtime fails with HTTP `409` (`identity_conflict`); changing a populated ID's runtime requires a separate data migration.
 
 ## A turn at a time
 
@@ -80,7 +82,9 @@ return new class implements \Atoms\Migrations\Migration {
 ```
 
 Each Atom's database records its highest applied migration version. At
-activation, Atoms runs migrations with a higher version.
+activation, Atoms runs migrations with a higher version. [Rust Atoms](/guides/rust-atoms/)
+declare ordered SQL migrations (`migrations/001_<name>.sql`, …) in `atom.json`
+and follow the same one-transaction-per-migration and monotonic version rules.
 
 Keep deployed migrations unchanged. To change the schema, add a migration
 with a higher version.

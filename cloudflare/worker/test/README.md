@@ -415,3 +415,25 @@ It checks caller-selected DNS names, ports and IP literals under the default
 configuration and proves that a stale destination setting has no effect.
 The shipped entry uses Fetch. The test covers streaming and byte limits, transaction refusals, serialization, deadline sharing with callbacks,
 and activation, WebSocket, timer and deactivation calls.
+
+## Rust guest conformance
+
+`rust-conformance.mjs` takes the directory of a Worker staged with the
+RustCounter artifact. It starts Wrangler and its HTTP/callback recorder on
+loopback, creates a fresh shared secret, and requires its derived bearer.
+The test entry in `test/http-worker.js` redirects outbound HTTP to the
+recorder. Callbacks use the normal signed path.
+
+Run `node test/rust-conformance.mjs /path/to/staged-worker` from this Worker
+directory. Add `--mixed` when the stage also contains the conformance PHP
+fixture and its PHP 8.3 runtime. The mixed run invokes both counters and
+runs the Laravel consumer test against the same Worker. Build the native
+fixture and install its locked dependencies before running the suite.
+
+The JSON result reports the final total of 24 concurrent increments
+after checking the ordered sequence, the persistent value after an intentional
+post-commit error, the independent ID, and the construction counters on
+both sides of an actual idle eviction. The alarm and the WebSocket wake
+checks run over the same idle period. Timing and memory numbers refer to
+a single cold activation on local workerd. Wasm sizes refer to the
+uncompressed modules staged for that run.

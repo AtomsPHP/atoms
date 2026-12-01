@@ -13,6 +13,7 @@ Atoms is currently experimental and in early stages. The goal is to keep the cur
 - The `ext-pdo_sqlite` host extension if you use `atoms/testing`
 - Composer 2
 - Node.js 22.12.0 or later for the Cloudflare Worker toolchain
+- Rust `1.100.1` via `rustup` (MSRV `1.99`, edition `2024`, plus the `wasm32-unknown-unknown` target for Rust Atoms) if you use Laravel for Rust or Rust-authored Atoms
 - A Cloudflare account for deployment
 
 See [Compatibility](/reference/compatibility/#host-and-toolchain-support) for
@@ -50,6 +51,30 @@ composer require --dev atoms/cli
 ```
 
 To use Eloquent inside your Atom (with Atom-specific models only!), you need to install a package that runs _inside_ your Atom. See [Eloquent and the query builder](/guides/eloquent/).
+
+## Rust
+
+For [Laravel for Rust](/getting-started/laravel-rust/) (`laravel-rust = 0.1.1`) or framework-independent Rust applications, install the adapter or client from crates.io:
+
+```bash
+# Laravel for Rust
+cargo add atoms-laravel
+
+# Framework-independent Rust client
+cargo add atoms-client
+```
+
+For [Rust-authored Atoms](/guides/rust-atoms/), add `atoms-guest` to the separate crate that compiles your Atom to Wasm, add the `wasm32-unknown-unknown` target, and install `atoms-packager`:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo add atoms-guest
+cargo install --locked atoms-packager
+```
+
+For native SQLite tests, run `cargo add --dev atoms-harness` in the Atom crate. See [Test offline](/guides/rust-atoms/#test-offline).
+
+Local development and deployment use `atoms/cli` and `atoms-worker/` (see [Initialize the project](#initialize-the-project) below). Deploying Rust Atoms requires an `atoms/cli` release with `--rust-bundle` support and a `@atomsphp/runtime-cloudflare` release that includes Rust guest ABI 1 (`atoms-worker/release/rust-abi`).
 
 ## Static Analysis
 
@@ -100,4 +125,4 @@ optional; nothing needs one to start.
 
 ## Next
 
-Continue with [Laravel](/getting-started/laravel/), [Symfony](/getting-started/symfony/), or [plain PHP](/getting-started/plain-php/), then [deploy the Worker](/guides/deploy/).
+Continue with [Laravel](/getting-started/laravel/), [Laravel for Rust](/getting-started/laravel-rust/), [Symfony](/getting-started/symfony/), or [plain PHP](/getting-started/plain-php/), write [Rust Atoms](/guides/rust-atoms/), then [deploy the Worker](/guides/deploy/).

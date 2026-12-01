@@ -36,6 +36,7 @@ import { AtomsError } from './errors.js';
  * @property {boolean}  debugEndpoints        Enable `GET /debug/:type/:id/info`.
  * @property {number}   maxRequestBytes       Reject invoke bodies larger than this.
  * @property {number}   maxAtomIdBytes        Reject atom ids longer than this.
+ * @property {number}   rustMaxBufferBytes  Maximum bytes in a Rust ABI transfer.
  * @property {number}   maxJsonDepth          Reject invoke args nested deeper than this (the guest's json_decode has a depth limit of its own).
  * @property {number}   activationTimeoutMs   Wall-clock budget for the activation gate.
  * @property {number}   activationPollMs      Sleep between polls while waiting for the first park.
@@ -109,6 +110,7 @@ export const META_KEYS = {
 	constructions: 'constructions',
 	bundleFormat: 'bundle_format',
 	abiPhp: 'abi_php',
+	runtime: 'guest_runtime',
 	createdAt: 'created_at',
 	incarnation: 'incarnation',
 };
@@ -414,6 +416,7 @@ export function loadConfig(env) {
 
 		maxRequestBytes: int(env, 'ATOMS_MAX_REQUEST_BYTES', 1024 * 1024),
 		maxAtomIdBytes: int(env, 'ATOMS_MAX_ATOM_ID_BYTES', 256),
+		rustMaxBufferBytes: posInt(env, 'ATOMS_RUST_MAX_BUFFER_BYTES', 16 * 1024 * 1024),
 		maxJsonDepth: int(env, 'ATOMS_MAX_JSON_DEPTH', 64),
 
 		activationTimeoutMs: int(env, 'ATOMS_ACTIVATION_TIMEOUT_MS', 20000),

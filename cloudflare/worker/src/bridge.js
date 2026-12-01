@@ -180,7 +180,9 @@ export class Bridge {
 			timerCount = Number(counted[0]?.n ?? 0);
 		}
 
-		const nonDiagnosticMetaKeys = metaKeys.filter((k) => k !== META_KEYS.constructions);
+		// A failed first activation may have selected a runtime before it
+		// committed any application data or identity.
+		const nonDiagnosticMetaKeys = metaKeys.filter((k) => k !== META_KEYS.constructions && k !== META_KEYS.runtime);
 		const hasAnyStorage = objects.length > 0;
 		const hasAtomData = customerObjects.length > 0 || nonDiagnosticMetaKeys.length > 0 || timerCount > 0;
 		const databaseSize = typeof this.sql.databaseSize === 'number' ? this.sql.databaseSize : null;

@@ -38,12 +38,94 @@ final class BundleStager
     /** Read the version header written by writeBundleModule() without loading the customer bundle. */
     public static function stagedPhpVersion(CloudflareTarget $target): ?string
     {
-        $header = @file_get_contents($target->workerDir . '/' . self::OUTPUT, false, null, 0, 64);
-        if ($header === false || preg_match('~\A// Atoms Worker PHP (\d+\.\d+\.\d+)\r?\n~', $header, $matches) !== 1) {
+        $header = @file_get_contents($target->workerDir . '/' . self::OUTPUT, false, null, 0, 160);
+        if ($header === false || preg_match('~\A(?:// Atoms Worker Rust ABI 1\r?\n)?// Atoms Worker PHP (\d+\.\d+\.\d+)\r?\n~', $header, $matches) !== 1) {
             return null;
         }
 
         return $matches[1];
+    }
+
+    /** @return array<string, string> Runtime labels and exact versions recorded by the staged entry. */
+    public static function stagedRuntimeVersions(CloudflareTarget $target, string $selectedPhp): array
+    {
+        $header = (string) @file_get_contents($target->workerDir . '/' . self::OUTPUT, false, null, 0, 160);
+        $versions = [];
+        $reason = null;
+        if (preg_match('~\A// Atoms Worker Rust ABI (\d+)\r?\n~', $header, $abi) === 1) {
+            $installed = @file_get_contents($target->workerDir . '/release/rust-abi');
+            if ($abi[1] !== '1' || $installed === false || trim($installed) !== $abi[1]) {
+                $reason = 'The staged Rust ABI ' . $abi[1] . ' is incompatible with the installed Worker.';
+            }
+            $versions['Rust ABI'] = $abi[1];
+            $header = substr($header, \strlen($abi[0]));
+        }
+        if (preg_match('~\A// Atoms Worker PHP (\d+\.\d+\.\d+)\r?\n~', $header, $php) === 1) {
+            $versions['PHP'] = $php[1];
+            if (!str_starts_with($php[1], $selectedPhp . '.')) {
+                $reason = "It runs PHP {$php[1]} and atoms.json selects PHP {$selectedPhp}.";
+            }
+        } elseif ($versions === [] || str_starts_with($header, '// Atoms Worker PHP ')) {
+            $reason = self::OUTPUT . ' is missing or has no supported Worker version header.';
+        }
+        if ($reason !== null) {
+            throw new AtomsError(ErrorCode::StagedBundleIncompatible, ErrorCatalog::format(
+                ErrorCode::StagedBundleIncompatible, ['reason' => $reason],
+            ));
+        }
+
+        return $versions;
+    }
+
+    /**
+     * Stage a new graph under the Worker lock held by the command.
+     *
+     * @param non-empty-list<string> $artifacts
+     */
+    public function stageRust(CloudflareTarget $target, array $artifacts, ?string $bundlePath, ?string $manifestPath): void
+    {
+        $binary = $this->runner->which('atoms-packager');
+        if ($binary === null) {
+            throw new AtomsError(ErrorCode::BundleRejected, ErrorCatalog::format(ErrorCode::BundleRejected, [
+                'reason' => 'atoms-packager is missing from PATH; install the pinned Rust tooling before staging',
+            ]));
+        }
+
+        $command = [$binary, 'stage', ...$artifacts, '--worker', $target->workerDir];
+        $temporary = null;
+        try {
+            if ($bundlePath !== null && $manifestPath !== null) {
+                $directory = realpath($target->workerDir . '/src');
+                if ($directory === false || !is_dir($directory)) {
+                    throw new AtomsError(ErrorCode::WorkerDirectoryInvalid, ErrorCatalog::format(ErrorCode::WorkerDirectoryInvalid, [
+                        'environment' => $target->environment, 'reason' => 'Worker src directory is missing',
+                    ]));
+                }
+                $temporary = @tempnam($directory, '.atoms-php-');
+                if ($temporary === false || \dirname($temporary) !== $directory) {
+                    throw new AtomsError(ErrorCode::BundleRejected, ErrorCatalog::format(ErrorCode::BundleRejected, [
+                        'reason' => 'could not create a temporary PHP bundle in the Worker src directory',
+                    ]));
+                }
+                // Generate next to the final module to preserve relative loader imports.
+                // The packager installs the entry only after all artifacts validate.
+                $this->stagePhp($target, $bundlePath, $manifestPath, $temporary);
+                $command[] = '--php';
+                $command[] = $temporary;
+            }
+            $result = $this->runner->run($command, $target->workerDir, [], self::TIMEOUT_SECONDS);
+            if (!$result->ok()) {
+                $diagnostic = trim($result->stderr);
+                if (!str_starts_with($diagnostic, ErrorCode::BundleRejected->value . ':')) {
+                    $diagnostic = ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => $diagnostic]);
+                }
+                throw new AtomsError(ErrorCode::BundleRejected, $diagnostic);
+            }
+        } finally {
+            if (\is_string($temporary) && is_file($temporary)) {
+                unlink($temporary);
+            }
+        }
     }
 
     /**
@@ -53,6 +135,13 @@ final class BundleStager
      *                    E074 when the staging script itself fails
      */
     public function stage(CloudflareTarget $target, string $bundlePath, string $manifestPath): string
+    {
+        $this->stagePhp($target, $bundlePath, $manifestPath, self::OUTPUT);
+
+        return $target->workerDir . '/' . self::OUTPUT;
+    }
+
+    private function stagePhp(CloudflareTarget $target, string $bundlePath, string $manifestPath, string $output): void
     {
         $target->assertWorkerDir();
 
@@ -79,7 +168,7 @@ final class BundleStager
         }
 
         $result = $this->runner->run(
-            [$node, $script, $bundlePath, $manifestPath, self::OUTPUT],
+            [$node, $script, $bundlePath, $manifestPath, $output],
             $target->workerDir,
             [],
             self::TIMEOUT_SECONDS,
@@ -112,7 +201,5 @@ final class BundleStager
                 ]) . "\n" . $diagnostic,
             );
         }
-
-        return $target->workerDir . '/' . self::OUTPUT;
     }
 }

@@ -102,6 +102,7 @@ final class DevCommand extends AbstractCommand
         $this->addOption('port', null, InputOption::VALUE_REQUIRED, 'Port for wrangler dev', self::DEFAULT_PORT);
         $this->addOption('callback-url', null, InputOption::VALUE_REQUIRED, 'Local callback URL (beats ATOMS_CALLBACK_URL and atoms.json callback_url)');
         $this->addOption('worker-dir', null, InputOption::VALUE_REQUIRED, 'Worker project directory (default: atoms-worker/ beside atoms.json)');
+        $this->configureBundleOptions();
         $this->addOption('no-build', null, InputOption::VALUE_NONE, 'Use the bundle already staged in the Worker project');
     }
 
@@ -122,6 +123,13 @@ final class DevCommand extends AbstractCommand
 
         $generated = null;
         try {
+            [$bundlePath, $manifestPath, $rustArtifacts] = self::bundlePaths($input);
+            $noBuild = $input->getOption('no-build') === true;
+            if ($noBuild && ($bundlePath !== null || $rustArtifacts !== [])) {
+                throw new AtomsError(ErrorCode::BundleRejected, ErrorCatalog::format(ErrorCode::BundleRejected, [
+                    'reason' => '--no-build uses the already staged bundle and cannot take --bundle or --rust-bundle',
+                ]));
+            }
             $config = $this->atomsJson($input);
             $target = CloudflareTarget::resolve(
                 $config,
@@ -149,23 +157,19 @@ final class DevCommand extends AbstractCommand
             $generated = GeneratedWranglerConfig::generate($target, $target->runtimeVars());
             $output->writeln('  Generated config: ' . self::relativeToRoot($config->rootDir, $generated->write()));
 
-            if ($input->getOption('no-build') === true) {
-                $version = BundleStager::stagedPhpVersion($target);
-                if ($version === null || !str_starts_with($version, $config->php . '.')) {
-                    $reason = $version === null
-                        ? BundleStager::OUTPUT . ' is missing or has no Worker PHP version header.'
-                        : "It runs PHP {$version} and atoms.json selects PHP {$config->php}.";
-                    throw new AtomsError(ErrorCode::StagedBundleIncompatible, ErrorCatalog::format(
-                        ErrorCode::StagedBundleIncompatible,
-                        ['reason' => $reason],
-                    ));
+            if ($noBuild) {
+                foreach (BundleStager::stagedRuntimeVersions($target, $config->php) as $runtime => $version) {
+                    $output->writeln("  Worker {$runtime}: {$version} (staged bundle)");
                 }
-                $output->writeln('  Worker PHP: ' . $version . ' (staged bundle)');
             }
 
             $this->ensureDevSecret($config->rootDir, $target->workerDir, $output);
 
-            if ($input->getOption('no-build') !== true) {
+            if ($rustArtifacts !== []) {
+                $this->stager->stageRust($target, $rustArtifacts, $bundlePath, $manifestPath);
+            } elseif ($bundlePath !== null && $manifestPath !== null) {
+                $this->stager->stage($target, $bundlePath, $manifestPath);
+            } elseif (!$noBuild) {
                 $output->writeln('Building bundle…');
                 // Full build: an app whose Atoms use atoms-composer.json
                 // packages needs the vendor tree in the dev bundle too. The

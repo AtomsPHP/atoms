@@ -32,6 +32,32 @@ preflight is finished (as the 0.1.0 mirrors bootstrap required — see
 `ready` with `php scripts/release/release.php status ready` once the
 preflight passes.
 
+## Publishing Rust crates
+
+The CI workflow publishes missing versions of `atoms-wire`, `atoms-client`,
+`atoms-callbacks`, `atoms-laravel`, `atoms-guest`, `atoms-harness` and
+`atoms-packager` on a push to `main` after the Rust acceptance and crate
+packaging checks pass. The Rust workspace version and internal dependency
+requirements are in `rust/Cargo.toml`.
+PHP and npm packages use the tagged release workflow described above.
+
+Before merging the first Rust release, create a short-lived crates.io API
+token with the `publish-new` scope for the crate names listed above. In the
+`AtomsPHP/atoms` GitHub repository, create the `rust-release` environment,
+allow deployments from `main`, and add the token as the environment secret
+`CRATES_IO_TOKEN`. The crates.io account behind that token will own the new
+crates. Later versions can use a token scoped to `publish-update` for those
+crates.
+
+After merging, check the **Publish Rust crates** job in the `main` CI run.
+If publishing stops partway through, fix the reported error and rerun the
+failed job. The workflow checks crates.io again before publishing, so a retry
+skips versions that already arrived. Crates.io may ask you to wait before
+retrying a rate-limited first publish.
+
+Run `bash rust/release-crates.sh check` after fetching the locked Cargo
+dependencies to build the unpacked crate archives without uploading them.
+
 ## Publishing credentials
 
 The release workflow holds no npm credential. `@atomsphp/runtime-cloudflare` is

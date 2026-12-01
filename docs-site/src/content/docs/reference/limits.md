@@ -18,6 +18,7 @@ Override any of these in the `vars` section of `atoms-worker/wrangler.jsonc`.
 |---|---|---|
 | `ATOMS_MAX_REQUEST_BYTES` | 1,048,576 bytes (1 MiB) | One invocation body |
 | `ATOMS_MAX_ATOM_ID_BYTES` | 256 bytes | One Atom id |
+| `ATOMS_RUST_MAX_BUFFER_BYTES` | 16,777,216 bytes (16 MiB) | One Rust guest ABI buffer transfer |
 | `ATOMS_MAX_JSON_DEPTH` | 64 levels | Invocation arguments |
 | `ATOMS_SQL_MAX_ROWS` | 100,000 rows | One SQL result |
 | `ATOMS_SQL_MAX_RESULT_BYTES` | 8,388,608 bytes (8 MiB) | One SQL result |
@@ -77,7 +78,7 @@ above `2^53-1` and at most `2^63` with `int64_precision`. This also affects
 whole-number REAL values in that range, which the runtime cannot distinguish
 from rounded INTEGERs.
 
-Writing signed 64-bit integers is exact. When reading them, select them as
+Writing signed 64-bit integers is exact in both PHP and Rust Atoms. When reading them, select them as
 text:
 
 ```sql

@@ -36,3 +36,7 @@
 
 # `npm pack` output, if you ever pack this directory.
 /dist/
+
+# Content-addressed modules from atoms-packager stage.
+/src/rust-*.wasm
+/src/rust-php-*.generated.js

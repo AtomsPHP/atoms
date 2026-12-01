@@ -1,0 +1,28 @@
+[package]
+name = "atoms-client"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme.workspace = true
+description = "Framework-independent client for calling Atoms from Rust"
+
+[dependencies]
+atoms-wire.workspace = true
+async-trait = "0.1"
+base64 = "0.22"
+hex = "0.4"
+hkdf = "0.12"
+hmac = "0.12"
+percent-encoding = "2"
+rand = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+tokio.workspace = true
+url = "2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

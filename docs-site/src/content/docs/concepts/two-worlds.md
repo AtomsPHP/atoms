@@ -19,11 +19,13 @@ Atoms bundles your PHP source for a WebAssembly PHP interpreter running inside a
 
 Match the directory's case to its namespace, such as `GameRoom/Support/ScoreBoard.php` and `App\Atoms\GameRoom\Support`. Rename lowercase `support/` directories to `Support/` so the build and Composer can find them. Use an intermediate name for a case-only Git rename.
 
-An Atom can use its own database, configuration, timers, and WebSockets, and it can [call back into your application](/guides/callbacks/) with `app()` and `dispatch()`. It cannot use your Laravel container, Doctrine entity manager, filesystem, sessions, or any other service from your framework.
+An Atom can use its own database, configuration, timers, outbound HTTP, and WebSockets, and it can [call back into your application](/guides/callbacks/) with `app()` and `dispatch()`. It cannot use your Laravel container, Doctrine entity manager, filesystem, sessions, or any other service from your framework.
+
+You can also write an Atom in Rust with `atoms-guest`, compiled to `wasm32-unknown-unknown` and packaged with `atoms-packager`. Like a PHP Atom, each instance runs in its own SQLite-backed Durable Object, with explicit capabilities and no ambient WASI, clock, filesystem, or network imports. See [Rust Atoms](/guides/rust-atoms/).
 
 ## App-side: inside your application
 
-App-side code runs in your normal Laravel, Symfony, or vanilla PHP application. A `Methods` class paired with an Atom defines entrypoints where the Atom can call into your app using the `app()` method. An `AtomJob` handles asynchronous `dispatch()` calls. These may use your database, container, mailer, queue, and other host services.
+App-side code runs in your normal Laravel, [Laravel for Rust](/getting-started/laravel-rust/), Symfony, or vanilla PHP application. A `Methods` class (or Methods handler in Laravel for Rust) paired with an Atom defines entrypoints where the Atom can call into your app using `app()`. An `AtomJob` (or registered Laravel for Rust job) handles asynchronous `dispatch()` calls. These may use your database, container, mailer, queue, and other host services.
 
 ```text
 Application (App-side)        ──   invoke  ──▶  Atom (Atom-side)

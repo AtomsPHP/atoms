@@ -1,0 +1,33 @@
+[package]
+name = "atoms-callbacks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme = "README.md"
+description = "Signed Atoms callbacks, nonce storage and typed jobs for Laravel for Rust"
+exclude = ["/examples/", "/tests/"]
+
+[features]
+database = ["laravel/database", "dep:percent-encoding", "dep:tokio"]
+database-sqlite = ["database", "laravel/database-sqlite"]
+redis = ["laravel/redis"]
+
+[dependencies]
+atoms-client.workspace = true
+base64 = "0.22"
+hmac = "0.12"
+laravel.workspace = true
+percent-encoding = { version = "2", optional = true }
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["sync"], optional = true }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile = "3"
+atoms-laravel = { path = "../laravel" }

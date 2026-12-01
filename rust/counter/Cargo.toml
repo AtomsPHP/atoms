@@ -1,0 +1,14 @@
+[package]
+name = "atoms-counter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+atoms-guest.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+atoms-harness = { path = "../harness" }

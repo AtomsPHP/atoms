@@ -37,6 +37,21 @@ one). It is where the case table in `CallbackCases::all()` is developed and
 verified first, because it has nothing between the request and the kernel to
 blur a failure's cause.
 
+## Laravel for Rust
+
+The native adapter targets the published `laravel-rust = 0.1.1` crate. The app installs `AtomsServiceProvider` with `with_providers`, overrides its typed settings in `with_config`, and resolves the client in a handler through `Inject<Client>`. The Rust receiver runs the PHP adapters’ shared callback case table against a real Laravel route.
+
+| Capability | First implementation | Verification |
+| --- | --- | --- |
+| Typed invoke, destruction, key rotation and locally issued tickets | Native adapter, milestones 1–2 | Framework HTTP fake, PHP Counter, Vault, Destructible and Room fixtures |
+| Methods callbacks and typed queue jobs | Native adapter, milestone 2 | Signed requests at the configured path, injected services, queue fake and queue failure |
+| Shared callback nonce claims | Native adapter, milestone 2 | Database migration and independent autocommit connection, atomic Redis claim with expiry, explicit test memory |
+| SQLite methods and transactions, concurrent turns, persistence, destruction | Rust guest ABI 1, milestone 3 | RustCounter on workerd, independent IDs, observed residency change, trap and rollback |
+| Static packaging, dev, deploy, status and rollback | Rust guest ABI 1 toolchain, milestone 4 | Byte-identical packages, CLI forwarding tests, Wrangler dry-run and schema compatibility after rollback |
+| App calls, buffered jobs, outbound HTTP, timers, WebSockets and broadcast | Rust guest ABI 1, milestone 5 | Workerd callback timeout, transaction commit/rollback, alarm and socket wakes, frame bytes, destroy and limits |
+
+The native adapter, guest SDK and packager have local crate version 0.1.0. These stages are available from the workspace. Cargo publication and a numbered platform release are separate release decisions. The [consumer quickstart](../rust/README.md) includes the tested toolchain and reproduction commands.
+
 ## Callback replay storage
 
 Laravel and Symfony ship Redis and database stores configured through

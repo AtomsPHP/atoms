@@ -225,16 +225,22 @@ export function writeBundleModule(generatorName, manifest, files, outputFile) {
     const relative = path.relative(path.dirname(outputFile), loader).split(path.sep).map(encodeURIComponent).join('/');
     const specifier = relative.startsWith('../') ? relative : './' + relative;
     // The CLI reads this first line to identify an existing bundle without loading it.
+    const hostPath = fileURLToPath(new URL('../../src/php-host.js', import.meta.url));
+    const relativeHost = path.relative(path.dirname(outputFile), hostPath).split(path.sep).map(encodeURIComponent).join('/');
+    const hostSpecifier = relativeHost.startsWith('../') ? relativeHost : './' + relativeHost;
     const output = `// Atoms Worker PHP ${runtime.version}
+// Atoms types ${JSON.stringify(Object.keys(manifest.atoms).sort())}
 /**
  * Auto-generated bundle by ${generatorName}
  * Do not edit manually.
  */
 
 import * as asyncifyLoader from ${JSON.stringify(specifier)};
+import * as phpHost from ${JSON.stringify(hostSpecifier)};
 
 export default {
   asyncifyLoader,
+  phpHost,
   manifest: ${JSON.stringify(manifest, null, 2)},
   files: ${JSON.stringify(files, null, 2)},
 };

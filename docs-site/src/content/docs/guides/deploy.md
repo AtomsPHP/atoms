@@ -57,6 +57,24 @@ To check your Atom code without deploying, run `atoms validate` (add `--json`
 for JSON output). To produce a bundle for inspection or a later deploy, run
 `atoms build`.
 
+### Rust and mixed Workers
+
+To deploy precompiled [Rust Atoms](/guides/rust-atoms/), pass `--rust-bundle` once per `.atmr` artifact (requires `atoms-packager` on `PATH` and a Worker runtime supporting Rust guest ABI 1):
+
+```bash
+vendor/bin/atoms deploy --env production --rust-bundle .atoms/counter.atmr
+```
+
+To deploy PHP and Rust Atoms in the same Worker, build your PHP bundle first and pass `--bundle` (and optional `--manifest`) alongside `--rust-bundle`:
+
+```bash
+vendor/bin/atoms build
+vendor/bin/atoms deploy --env production \
+  --bundle .atoms/build/bundle-<content-hash>.tar.gz \
+  --manifest .atoms/build/manifest.json \
+  --rust-bundle .atoms/counter.atmr
+```
+
 ## Check deployment packaging
 
 Check local packaging without uploading or needing Cloudflare credentials:

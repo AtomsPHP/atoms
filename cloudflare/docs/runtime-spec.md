@@ -27,8 +27,8 @@ never silent no-ops.
 The Worker supports the WordPress Playground 3.1.48 Asyncify builds of
 PHP 8.3.32, 8.4.23 and 8.5.8, all with 64-bit integers. The project's
 `atoms.json` selects the PHP minor and defaults to 8.3. The bundle bridge
-uses the build manifest's `toolchain.php` to import that guest. Each deployed
-Worker contains one interpreter.
+uses the build manifest's `toolchain.php` to import that guest. A PHP or mixed Worker contains one PHP interpreter. Rust-only bundles contain
+the precompiled Rust modules and the shared host.
 
 `npm ci` installs the pinned `@php-wasm/web-8-3`, `web-8-4` and `web-8-5`
 packages. `worker/scripts/prepare-runtime.mjs` verifies the upstream sizes
@@ -40,6 +40,90 @@ requires synchronous guest re-entry, which only Asyncify provides. Boot uses
 `@php-wasm/universal`'s `loadPHPRuntime` with an `instantiateWasm` hook that
 (a) hands Wrangler's precompiled wasm module to Emscripten and (b) replaces the
 `env.__asyncjs__js_module_onMessage` import with the tagged dispatcher below.
+
+## Rust Wasm guest ABI 1
+
+A manifest entry with `runtime: "rust-wasm"` selects a statically imported
+`wasm32-unknown-unknown` module from `bundle.rustModules[type]`. An absent
+runtime selects PHP. The host records the runtime with the durable identity.
+Existing identities without this field belong to PHP. Changing the runtime
+of a populated identity requires a separate data migration.
+
+The portable artifact carries the module, its UTF-8 JSON descriptor and the
+ordered SQL migration sources. The module contains the same descriptor bytes
+in exactly one custom section named `atoms.descriptor`. The descriptor names
+the type, `rust_abi: 1`, method signatures (positional `args` and `result`),
+capabilities, WebSocket eligibility and migration paths. Signature types are
+`null`, `bool`, `int` (signed int64), `float`, `string`, `list`, `map` and
+`json`. The packager checks the module statically. The host checks the module
+and ABI on activation, then enforces method signatures and declared
+capabilities at the guest boundary.
+
+| Wasm symbol | Signature | Purpose |
+| --- | --- | --- |
+| exported `memory` | unshared wasm32 linear memory | Guest-owned buffers |
+| `atoms_abi` | () → i32 | Returns 1 |
+| `atoms_alloc` / `atoms_free` | (i32) → i32 / (i32,i32) → () | Allocate and free exactly the given byte length |
+| `turn_start` / `turn_poll` | (i32,i32) → i64 | Run a turn or resume its pending Future |
+| `tx_run` | (i32) → i32 | Consume a live closure token, return 1 for commit or 0 for rollback |
+| imported `atoms.sync` | (i32,i32) → i64 | Synchronous operation through the shared host bridge |
+| imported `atoms.transaction` | (i32) → i32 | Run the trampoline inside a storage transaction |
+
+The table defines the ABI’s import and export allowlists. Time, randomness,
+network, filesystem, WASI and raw Worker bindings have no ambient import.
+Arguments are UTF-8 JSON buffers borrowed for the duration of the call.
+Returned i64 buffers contain the wasm32 pointer in the upper 32 bits and byte
+length in the lower 32 bits. Ownership of a returned buffer transfers to the
+recipient, which frees it once. The host checks the configured
+`ATOMS_RUST_MAX_BUFFER_BYTES` limit and memory bounds before access and
+acquires a fresh memory view after every allocation, growth or guest re-entry.
+
+A turn begins with the same invoke, timer, lifecycle or WebSocket event
+envelope used by the shared DO, plus `atom: {type,id}`. The host sends
+`kind: "activate"` after applying each pending SQL migration and its version
+update in one synchronous storage transaction per migration. Applied versions
+stay applied across rollback to an older guest. The guest can read its
+identity, while only the host may update identity and incarnation metadata.
+The SDK converts integers at the invoke and SQL boundaries using the existing
+int64 tags. Callback bodies and structured WebSocket frames cross as opaque
+UTF-8 strings with plain JSON int64 tokens. Direct structured sends require
+an object and encode an empty top-level list as `{}`. Broadcast wraps the
+payload in an object, so its nested lists retain their array shape. Both
+operations reject scalar payloads before issuing a host call.
+
+A turn step returns a normal `{ok,result}` or `{ok:false,error}` envelope, or
+`{pending:{op,...}}`. For a pending step, JavaScript awaits the named app or
+HTTP operation outside the Wasm stack, checks the residency generation, then
+calls `turn_poll` with the bridge reply. One turn owns one Future and at most
+one pending operation. The shared turn mutex, deadline, dispatch collector
+and host limits apply. A Rust domain error returns `atom_exception` with the
+stable class `atoms_guest::Error` and keeps the instance warm. When a guest
+propagates a callback, dispatch or outbound HTTP failure from the host, the
+response retains the operation's error code with `retryable: false`.
+Unrecognized guest codes map to `atom_exception`.
+Only a host-confirmed deadline can produce `turn_deadline_exceeded`. A malformed
+int64 tag anywhere in a guest result is an `internal` error. A trap discards the
+instance. Its open transaction rolls back. Previously committed writes survive
+both outcomes.
+
+Capabilities are `sql`, `config`, `app`, `jobs`, `http`, `timers`, `websocket`
+and `broadcast`. The sync door accepts only the operations authorized by
+these capabilities. A transaction receives a synchronous Rust closure and a
+transaction handle. The host re-enters `tx_run(token)` exactly once inside
+`storage.transactionSync`, then flushes or discards the transaction's buffered
+jobs. Nested transactions and pending network operations inside a transaction
+are rejected.
+
+The portable format begins with the seven ASCII bytes `ATMRUST` and one version
+byte (`0x01`). A big-endian unsigned 32-bit length precedes each field. The
+fields are the original UTF-8 descriptor, the complete Wasm module and the
+UTF-8 contents of each SQL migration in descriptor order. The final 32 bytes
+are the SHA-256 of everything preceding them. Trailing data is invalid. The
+`atoms_abi` function body is the literal `i32.const 1; end`, which the packager
+can check without running the module. Worker templates advertise the supported
+ABI in `release/rust-abi`. Staging checks that file and replaces the entry
+module after writing its content-addressed Wasm dependencies.
+
 
 ## PHP↔JS protocol
 
@@ -2367,6 +2451,28 @@ for each of them. They are recorded rather than worked around silently.
      client observed TCP FIN 10.03–10.12 seconds after the echo (Linux
      `POLLRDHUP`, zero socket error). Check 49 separately deferred the echo
      until same-ID reuse and verified the new Atom's state, socket and timer.
+
+### RustCounter and PHP Counter cold activation
+
+The mixed conformance fixture measured these first activations of separate
+new IDs in the same local Worker. The run used Linux x64, Node 26.7.0,
+Wrangler 4.165.0 and workerd 1.20261118.1. RustCounter used Rust 1.100.1
+with `--release --target wasm32-unknown-unknown`. PHP Counter used the
+Playground 3.1.48 PHP 8.3.32 build. Both used the bearer-required SQLite
+Durable Object and the public invoke route.
+
+| Guest | Uncompressed Wasm bytes | Guest memory after activation | Activation time (single observation) |
+| --- | ---: | ---: | ---: |
+| RustCounter | 564,683 | 1,245,184 bytes | 7 ms |
+| PHP Counter | 18,309,089 | 67,108,864 bytes | 362 ms |
+
+`worker/test/rust-conformance.mjs <staged-worker> --mixed` prints the
+measurements for each run. The Rust module includes the fixture and its SDK.
+The PHP module contains the interpreter and loads the fixture from the
+separate PHP source bundle. The activation timer includes migrations and the
+guest's activation hook. The eviction check observed the first ID's durable
+construction count advance from 1 to 2. Debug inspection reported no active
+Rust guest before the next invoke read its SQLite value of 49.
 
 ## Deployment
 

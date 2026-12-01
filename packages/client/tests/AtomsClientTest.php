@@ -232,6 +232,25 @@ final class AtomsClientTest extends TestCase
         self::assertSame([], $this->sleeps);
     }
 
+    public function testRustHostFailuresAreNotRetried(): void
+    {
+        foreach (['callback_timeout', 'dispatch_limit', 'ATOMS-E121'] as $code) {
+            $client = $this->client();
+            $this->http->queueJson(500, ['error' => ['code' => $code, 'message' => 'host operation failed', 'retryable' => false]]);
+
+            try {
+                $client->call('RustCounter', 'one', 'run');
+                self::fail('expected AtomsRequestFailed');
+            } catch (AtomsRequestFailed $e) {
+                self::assertSame($code, $e->platformCode);
+                self::assertFalse($e->retryable);
+            }
+
+            self::assertCount(1, $this->http->requests);
+            self::assertSame([], $this->sleeps);
+        }
+    }
+
     public function testWorkerExceptionIgnoresInventedRemoteFields(): void
     {
         $client = $this->client();

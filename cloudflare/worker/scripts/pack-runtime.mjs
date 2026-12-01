@@ -39,6 +39,7 @@ const repoRoot = resolve(cloudflareRoot, '..');
 /** Roots of the shipped module graph; everything they reach is packaged. */
 const PACKAGE_ENTRYPOINTS = [
 	'src/index.js',
+	'src/php-host.js', // Imported by generated PHP and mixed bundles.
 	'scripts/bundle-from-cli.mjs',
 	'scripts/prepare-runtime.mjs',
 ];
@@ -66,6 +67,7 @@ const STATIC_FILES = [
 	'gitignore.scaffold',
 	'php/runtime',
 	'release/supported-core',
+	'release/rust-abi',
 	// Ships as the template's wrangler.jsonc. The repository's own
 	// wrangler.jsonc is the conformance-harness config (debug endpoints on,
 	// name atoms-conformance) and deliberately never enters the tarball.

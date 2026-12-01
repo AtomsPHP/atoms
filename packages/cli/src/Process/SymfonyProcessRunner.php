@@ -8,15 +8,21 @@ use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
- * Real process execution via symfony/process. Not exercised by the test suite
- * (which injects a fake runner) — the network/Docker stages run here in the
- * field only.
+ * Real process execution via symfony/process. Ordinary children inherit the
+ * caller environment with platform credentials removed. Wrangler supplies
+ * its credentials explicitly.
  */
 final class SymfonyProcessRunner implements ProcessRunner
 {
+    private const CHILD_ENV = [
+        ...ProcessRunner::CLOUDFLARE_AUTH_ENV,
+        'ATOMS_SHARED_SECRET' => false,
+        'ATOMS_SHARED_SECRET_PREVIOUS' => false,
+    ];
+
     public function run(array $command, ?string $cwd = null, array $env = [], ?float $timeout = null, ?string $stdin = null): ProcessResult
     {
-        $process = new Process($command, $cwd, $env === [] ? null : $env, $stdin, $timeout);
+        $process = new Process($command, $cwd, [...self::CHILD_ENV, ...$env], $stdin, $timeout);
         $process->run();
 
         return new ProcessResult(
@@ -29,7 +35,7 @@ final class SymfonyProcessRunner implements ProcessRunner
     public function runForeground(array $command, ?string $cwd = null, array $env = []): ProcessResult
     {
         // No timeout: the caller ends this by interrupting it.
-        $process = new Process($command, $cwd, $env === [] ? null : $env, null, null);
+        $process = new Process($command, $cwd, [...self::CHILD_ENV, ...$env], null, null);
         $process->run(static function (string $type, string $buffer): void {
             fwrite($type === Process::ERR ? \STDERR : \STDOUT, $buffer);
         });
