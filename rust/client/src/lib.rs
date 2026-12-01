@@ -148,16 +148,6 @@ impl Client {
             ..self.clone()
         }
     }
-    pub fn counter<'a>(&'a self, id: &'a str) -> Counter<'a> {
-        self.counter_of_type("Counter", id)
-    }
-    pub fn counter_of_type<'a>(&'a self, atom_type: &'a str, id: &'a str) -> Counter<'a> {
-        Counter {
-            client: self,
-            atom_type,
-            id,
-        }
-    }
 
     pub fn ws_url(
         &self,
@@ -362,23 +352,5 @@ impl Response {
             retry_after: self.retry_after,
             message,
         })
-    }
-}
-
-pub struct Counter<'a> {
-    client: &'a Client,
-    atom_type: &'a str,
-    id: &'a str,
-}
-impl Counter<'_> {
-    pub async fn increment(&self, by: i64) -> Result<i64, Error> {
-        self.client
-            .call(self.atom_type, self.id, "increment", [by])
-            .await
-    }
-    pub async fn get_value(&self) -> Result<i64, Error> {
-        self.client
-            .call(self.atom_type, self.id, "getValue", [] as [i64; 0])
-            .await
     }
 }

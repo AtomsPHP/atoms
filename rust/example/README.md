@@ -1,6 +1,6 @@
 # Laravel for Rust example
 
-This native application uses `laravel-rust = 0.1.1` (imported as `laravel`) and Rust 1.100.1. Its handler takes an injected `Client`, increments a counter by ID, then reads the value in a second turn. The default wire type is the existing PHP `Counter`. Set `ATOMS_COUNTER_TYPE=RustCounter` to use the same handler with a Worker that includes the Rust guest.
+This native application uses `laravel-rust = 0.1.1` (imported as `laravel`) and Rust 1.100.1. Its handler takes an injected `Client` and binds the requested ID to the example’s typed `Counter` handle. The handle calls `Client::call` with the wire methods `increment` and `getValue`. The default wire type is the existing PHP `Counter`. Set `ATOMS_COUNTER_TYPE=RustCounter` to use the same handler with a Worker that includes the Rust guest. [Counter handle](src/counter.rs)
 
 The framework provider registers typed settings and an async singleton. The sample overrides the endpoint with `with_config`. The Laravel HTTP client sends each request in application scope, so its fake can capture the exact method, URL, headers and body. The 0.1.1 release documents these conventions in `src/foundation/provider.rs`, `src/container/registrar.rs`, `tests/config.rs`, and `tests/http_client.rs`. [Published crate source](https://docs.rs/crate/laravel-rust/0.1.1/source/)
 

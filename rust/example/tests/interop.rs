@@ -1,3 +1,4 @@
+use atoms_example::counter::Counter;
 use atoms_laravel::Client;
 use futures_util::StreamExt;
 use laravel::{
@@ -70,7 +71,10 @@ async fn a_deadline_and_a_lost_destroy_response_each_send_once() {
             )
             .with("*/atoms/*", client::failed_connection());
         let client = app.resolve::<Client>().await;
-        let e = client.counter("deadline").increment(1).await.unwrap_err();
+        let e = Counter::new(&client, "Counter", "deadline")
+            .increment(1)
+            .await
+            .unwrap_err();
         assert_eq!(e.code, "turn_deadline_exceeded");
         assert!(!e.retryable);
         assert!(e.message.contains("ATOMS-E061"));
@@ -224,8 +228,7 @@ async fn handler_calls_rust_counter() {
                 .unwrap();
         assert_eq!(info["info"]["rust_booted"], true);
         assert_eq!(
-            client
-                .counter_of_type("RustCounter", &id)
+            Counter::new(&client, "RustCounter", &id)
                 .get_value()
                 .await
                 .unwrap(),
@@ -259,9 +262,8 @@ async fn provider_defaults_and_application_overrides_reach_the_framework_transpo
         .create();
     app.scope(async || {
         let captured = client::fake().with("*", json!({"result":0}));
-        app.resolve::<Client>()
-            .await
-            .counter("a/b?#é")
+        let client = app.resolve::<Client>().await;
+        Counter::new(&client, "Counter", "a/b?#é")
             .get_value()
             .await
             .unwrap();
@@ -293,7 +295,12 @@ async fn dot_segments_are_refused_before_the_http_transport_normalizes_them() {
         let fake = client::fake();
         let client = app.resolve::<Client>().await;
         for id in ["", ".", ".."] {
-            assert!(client.counter(id).get_value().await.is_err());
+            assert!(
+                Counter::new(&client, "Counter", id)
+                    .get_value()
+                    .await
+                    .is_err()
+            );
             assert!(client.destroy("Destructible", id).await.is_err());
             assert!(client.ws_url("Room", id, &[]).is_err());
         }

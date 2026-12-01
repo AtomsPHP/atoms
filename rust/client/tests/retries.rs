@@ -42,7 +42,13 @@ async fn retry_after_overrides_backoff_and_connection_errors_use_the_attempt_num
     let mut client = Client::new("http://localhost", keys, transport.clone()).unwrap();
     client.retry.jitter = false;
     let start = tokio::time::Instant::now();
-    assert_eq!(client.counter("id").get_value().await.unwrap(), 14);
+    assert_eq!(
+        client
+            .call::<i64>("Bookings", "id", "count", [] as [i64; 0])
+            .await
+            .unwrap(),
+        14
+    );
     assert_eq!(start.elapsed(), Duration::from_millis(3200));
     assert!(transport.0.lock().unwrap().is_empty());
 }
@@ -52,10 +58,13 @@ async fn a_remote_exception_in_a_success_envelope_is_typed_by_its_wire_code() {
     let transport = Arc::new(Fake(Mutex::new([response(200,json!({"error":{"code":"atom_exception","class":"DomainException","message":"invalid reservation","retryable":true}}),None)].into_iter().collect())));
     let keys = Keys::from_base64("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
     let client = Client::new("https://atoms.example", keys, transport).unwrap();
-    let e = client.counter("id").get_value().await.unwrap_err();
+    let e = client
+        .call::<i64>("Bookings", "id", "count", [] as [i64; 0])
+        .await
+        .unwrap_err();
     assert_eq!(e.code, "atom_exception");
     assert!(!e.retryable);
     assert!(e.message.contains(
-        "ATOMS-E063: DomainException thrown inside Counter/id::getValue: invalid reservation"
+        "ATOMS-E063: DomainException thrown inside Bookings/id::count: invalid reservation"
     ));
 }

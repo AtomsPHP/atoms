@@ -1,5 +1,8 @@
+pub mod counter;
+
 use atoms_laravel::{AtomsConfig, AtomsServiceProvider, Client};
 use axum::extract::Path;
+use counter::Counter;
 use laravel::config::config;
 use laravel::{
     Application,
@@ -39,7 +42,7 @@ async fn increment_and_read(
 ) -> laravel::Result<Json<Value>> {
     let client = client.with_traceparent(headers.get("traceparent").and_then(|h| h.to_str().ok()));
     let config = config();
-    let counter = client.counter_of_type(&config.section::<CounterType>().0, &id);
+    let counter = Counter::new(&client, &config.section::<CounterType>().0, &id);
     Ok(Json(
         json!({ "increment":counter.increment(by).await?, "value":counter.get_value().await? }),
     ))
