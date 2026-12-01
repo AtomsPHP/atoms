@@ -120,7 +120,7 @@ async fn increment_and_read(
 - **Exact integers and dates:** `atoms-wire` tags nested signed 64-bit integers outside the JavaScript safe range at the invoke boundary. Annotate `time::OffsetDateTime` fields with `#[serde(with = "atoms_wire::date")]` to exchange PHP-compatible RFC 3339 strings with six fractional digits (sub-microsecond precision and sub-minute UTC offsets are rejected).
 - **Destroying an Atom:** call `client.destroy("Counter", &id).await?`. It sends a single `DELETE` request with no automatic retries and returns `true` if an existing instance was removed or `false` if it was already absent. See [Destroying an Atom](/concepts/lifecycle/#destroying-an-atom).
 
-`atoms-client` also provides a `Counter` convenience wrapper (`client.counter(&id)` for `"Counter"` or `client.counter_of_type("RustCounter", &id)` for another counter wire type).
+For a Worker serving the Rust fixture, use `"RustCounter"` as the wire type in both calls above. To give handlers typed methods such as `increment(by)` and `get_value()`, wrap `Client::call` in an application type. The [example application’s Counter](https://github.com/AtomsPHP/atoms/blob/main/rust/example/src/counter.rs) shows how to do this for both PHP Counter and RustCounter.
 
 ## Issue WebSocket tickets
 

@@ -72,6 +72,8 @@ cargo add atoms-guest
 cargo install --locked atoms-packager
 ```
 
+For native SQLite tests, run `cargo add --dev atoms-harness` in the Atom crate. See [Test offline](/guides/rust-atoms/#test-offline).
+
 Local development and deployment use `atoms/cli` and `atoms-worker/` (see [Initialize the project](#initialize-the-project) below). Deploying Rust Atoms requires an `atoms/cli` release with `--rust-bundle` support and a `@atomsphp/runtime-cloudflare` release that includes Rust guest ABI 1 (`atoms-worker/release/rust-abi`).
 
 ## Static Analysis

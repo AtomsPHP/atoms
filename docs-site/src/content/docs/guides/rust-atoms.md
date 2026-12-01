@@ -75,7 +75,7 @@ Both `atoms-packager` and the Worker host validate the descriptor statically and
 Implement an `async fn handle(ctx: Context, event: Value) -> Result<Value>` and register it with `atoms_guest::export_atom!`. The macro embeds `atom.json` in a `atoms.descriptor` WebAssembly custom section and exports the ABI 1 entrypoints:
 
 ```rust title="src/lib.rs"
-use atoms_guest::{Context, Error, Result, Value, json};
+use atoms_guest::{Context, Error, Result, Value};
 
 const READ: &str = "SELECT value FROM counter WHERE id = 1";
 const ADD: &str = "UPDATE counter SET value = value + ? WHERE id = 1";
@@ -128,10 +128,18 @@ Each method requires the matching capability in `atom.json`:
 
 Because `handle` takes a `Context` backed by the `atoms_guest::Host` trait, you can unit test your Rust Atom natively without compiling to Wasm or starting `workerd`.
 
-The [`atoms-harness`](https://github.com/AtomsPHP/atoms/tree/main/rust/harness) crate in the repository runs `handle` against an in-memory SQLite database (`rusqlite`) with an explicit fake callback for non-SQL host operations (`atoms-harness` is currently workspace-only and not published to crates.io; depend on it as a dev-dependency from `https://github.com/AtomsPHP/atoms`, or supply your own `atoms_guest::Host` implementation):
+Add the native test harness and Tokio test runner to your Atom crate.
 
-```rust
-use atoms_guest::{Value, json};
+```toml title="Cargo.toml"
+[dev-dependencies]
+atoms-harness = "0.1.0"
+tokio = { version = "1", features = ["macros", "rt"] }
+```
+
+The harness applies your SQL migrations to an in-memory SQLite database and supplies the guest `Context` to your handler. Run `cargo test --test counter` from the Atom crate to execute this test.
+
+```rust title="tests/counter.rs"
+use atoms_guest::json;
 use atoms_harness::Harness;
 
 #[tokio::test]
