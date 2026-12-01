@@ -1,0 +1,27 @@
+[package]
+name = "atoms-callbacks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+database = ["laravel/database"]
+database-sqlite = ["database", "laravel/database-sqlite"]
+redis = ["laravel/redis"]
+
+[dependencies]
+atoms-client = { path = "../client" }
+base64 = "0.22"
+hmac = "0.12"
+laravel.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2 = "0.10"
+tracing = "0.1"
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile = "3"
+atoms-laravel = { path = "../laravel" }

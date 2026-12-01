@@ -10,9 +10,24 @@ namespace Atoms\Cli\Process;
  */
 interface ProcessRunner
 {
+    /** Wrangler authentication variables, including the aliases its pinned release accepts. */
+    public const CLOUDFLARE_AUTH_ENV = [
+        'CLOUDFLARE_API_TOKEN' => false,
+        'CLOUDFLARE_ACCOUNT_ID' => false,
+        'CLOUDFLARE_API_KEY' => false,
+        'CLOUDFLARE_EMAIL' => false,
+        'CF_API_TOKEN' => false,
+        'CF_ACCOUNT_ID' => false,
+        'CF_API_KEY' => false,
+        'CF_EMAIL' => false,
+        'CLOUDFLARE_ACCESS_CLIENT_ID' => false,
+        'CLOUDFLARE_ACCESS_CLIENT_SECRET' => false,
+        'WRANGLER_CF_AUTHORIZATION_TOKEN' => false,
+    ];
+
     /**
      * @param list<string>          $command argv (first element is the binary)
-     * @param array<string, string> $env     extra environment variables
+     * @param array<string, string|false> $env extra environment variables (false removes an inherited variable)
      * @param string|null           $stdin   written to the child's stdin, for
      *                                       values that must not appear in an
      *                                       argv (secrets)
@@ -27,7 +42,7 @@ interface ProcessRunner
      * user nothing until it exits, which is never.
      *
      * @param list<string>          $command argv (first element is the binary)
-     * @param array<string, string> $env     extra environment variables
+     * @param array<string, string|false> $env extra environment variables
      */
     public function runForeground(array $command, ?string $cwd = null, array $env = []): ProcessResult;
 

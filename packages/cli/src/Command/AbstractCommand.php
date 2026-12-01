@@ -6,10 +6,14 @@ namespace Atoms\Cli\Command;
 
 use Atoms\Cli\Cloudflare\CloudflareTarget;
 use Atoms\Cli\Config\AtomsJson;
+use Atoms\Errors\AtomsError;
+use Atoms\Errors\ErrorCatalog;
+use Atoms\Errors\ErrorCode;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Base for every `atoms` command: resolves the repo root (an explicit --root, or
@@ -20,6 +24,39 @@ abstract class AbstractCommand extends Command
     protected function configure(): void
     {
         $this->addOption('root', null, InputOption::VALUE_REQUIRED, 'Repository root (defaults to the current directory)');
+    }
+
+    protected function configureBundleOptions(): void
+    {
+        $this->addOption('bundle', null, InputOption::VALUE_REQUIRED, 'Use a prebuilt PHP bundle');
+        $this->addOption('manifest', null, InputOption::VALUE_REQUIRED, 'Manifest for --bundle (default: manifest.json beside it)');
+        $this->addOption('rust-bundle', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Include a precompiled Rust Atom artifact (repeat for each type)');
+    }
+
+    /** @return array{?string, ?string, list<string>} Absolute PHP bundle, PHP manifest and Rust artifact paths. */
+    protected static function bundlePaths(InputInterface $input): array
+    {
+        $cwd = getcwd() ?: '.';
+        $bundle = self::stringOption($input, 'bundle');
+        $manifest = self::stringOption($input, 'manifest');
+        if ($manifest !== null && $bundle === null) {
+            throw new AtomsError(ErrorCode::ManifestWithoutBundle, ErrorCatalog::format(ErrorCode::ManifestWithoutBundle));
+        }
+        if ($bundle !== null) {
+            $bundle = Path::makeAbsolute($bundle, $cwd);
+            $manifest = $manifest !== null ? Path::makeAbsolute($manifest, $cwd) : Path::join(\dirname($bundle), 'manifest.json');
+        }
+        $artifacts = [];
+        foreach ((array) $input->getOption('rust-bundle') as $path) {
+            if (!\is_string($path) || $path === '') {
+                throw new AtomsError(ErrorCode::BundleRejected, ErrorCatalog::format(ErrorCode::BundleRejected, [
+                    'reason' => '--rust-bundle requires an artifact path',
+                ]));
+            }
+            $artifacts[] = Path::makeAbsolute($path, $cwd);
+        }
+
+        return [$bundle, $manifest, $artifacts];
     }
 
     protected function rootDir(InputInterface $input): string

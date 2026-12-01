@@ -28,7 +28,7 @@ import { Bridge, TransactionMachine, errorReply } from './bridge.js';
 import { CallbackChannel } from './callbacks.js';
 import { loadConfig, META_KEYS } from './config.js';
 import { AtomsError, normalizeError, retryableFor, statusFor } from './errors.js';
-import { bootPHP, composeBootCode, guestMemoryBytes, mkdirp, writeGuestFile } from './php-host.js';
+import { RustHost } from './rust-host.js';
 import { serviceHttp } from './http.js';
 import { TimersHost } from './timers.js';
 import {
@@ -114,6 +114,8 @@ export class AtomDurableObject extends DurableObject {
 		 * @type {PhpInstance|null}
 		 */
 		this.instance = null;
+		this.rust = null;
+		this.rustBootMs = null;
 		/** @type {import('./bridge.js').ParkedCall|null} */
 		this.pending = null;
 		/** @type {import('./bridge.js').ParkedCall|null} */
@@ -181,7 +183,7 @@ export class AtomDurableObject extends DurableObject {
 			callbacks: this.callbacks,
 			ws: this.ws,
 			timers: this.timers,
-			inTransactionRef: () => this.tx.open,
+			inTransactionRef: () => this.tx.open || this.rust?.inTransaction === true,
 		});
 		this.tx = new TransactionMachine({ ctx, config: this.config, host: this, callbacks: this.callbacks });
 
@@ -755,6 +757,23 @@ export class AtomDurableObject extends DurableObject {
 	 * @returns {Promise<any>}
 	 */
 	async runTurn(turnEnvelope) {
+		const rust = this.rust;
+		if (rust) {
+			const budget = this.turnBudget;
+			try {
+				const result = await rust.run(turnEnvelope);
+				this.turns++;
+				return result;
+			} catch (e) {
+				if (this.rust === rust) this.poison('internal', String(e));
+				throw e;
+			} finally {
+				if (this.turnBudget === budget) {
+					this.turnBudget = null;
+					this.callbacks.endWindow();
+				}
+			}
+		}
 		const parked = this.parkedTurn;
 		if (!parked) {
 			throw new AtomsError('internal', 'no parked PHP turn loop for this residency');
@@ -874,11 +893,19 @@ export class AtomDurableObject extends DurableObject {
 	 * @param {string} id
 	 */
 	async ensureActive(type, id) {
-		if (this.instance && this.parkedTurn) {
+		if (this.rust || (this.instance && this.parkedTurn)) {
 			this.assertIdentity(type, id);
 			return;
 		}
 		if (!this.activationPromise) {
+			// A rejected blockConcurrencyWhile resets the DO and erases the
+			// typed response. Check the durable runtime synchronously under the
+			// turn mutex before entering that gate or writing any guest state.
+			const runtime = bundle.manifest?.atoms?.[type]?.runtime ?? 'php';
+			const storedRuntime = this.bridge.metaGet(META_KEYS.runtime) ?? 'php';
+			if (storedRuntime !== runtime && this.bridge.inspectStorage().hasAtomData) {
+				throw new AtomsError('identity_conflict', 'Changing the runtime of this Atom requires a data migration');
+			}
 			this.activationPromise = this.ctx
 				.blockConcurrencyWhile(() => this.activate(type, id))
 				.catch((/** @type {unknown} */ e) => {
@@ -927,12 +954,16 @@ export class AtomDurableObject extends DurableObject {
 		// pre-incarnation hibernated sockets remain valid until destruction;
 		// every newly created Atom receives a fresh UUID incarnation.
 		const existingType = this.bridge.metaGet(META_KEYS.type);
+		const runtime = atoms[type].runtime ?? 'php';
 		const existingInc = this.bridge.metaGet(META_KEYS.incarnation);
 		const incarnation = existingInc !== null ? existingInc : existingType === null ? crypto.randomUUID() : null;
 
 		this.identity = { type, id };
 		this.incarnation = incarnation;
 
+		if (runtime === 'rust-wasm') return this.activateRust(type, id, incarnation, atoms[type]);
+		if (runtime !== 'php') throw new AtomsError('internal', 'Unsupported Atom runtime');
+		const { bootPHP, composeBootCode, mkdirp, writeGuestFile } = bundle.phpHost;
 		const php = await bootPHP(bundle.asyncifyLoader, {
 			onSync: (msg) => this.bridge.handleSync(msg),
 			onPark: (msg, reply) => this.handlePark(msg, reply),
@@ -1023,6 +1054,42 @@ export class AtomDurableObject extends DurableObject {
 		}
 	}
 
+	async activateRust(type, id, incarnation, entry) {
+		const t0 = now();
+		this.rust = new RustHost(this, bundle.rustModules[type], entry);
+		this.bridge.ensureSchema();
+		// Record the runtime before migration one. A later failing migration
+		// can leave earlier versions committed even before activation succeeds.
+		this.bridge.metaSet(META_KEYS.runtime, 'rust-wasm');
+		const version = Number(this.bridge.metaGet(META_KEYS.userVersion) ?? '0');
+		for (let i = version; i < entry.migrations.length; i++) {
+			try {
+				this.ctx.storage.transactionSync(() => {
+					this.bridge.opSqlExec({ sql: bundle.files[entry.migrations[i]], mode: 'run' });
+					this.bridge.metaSet(META_KEYS.userVersion, String(i + 1));
+				});
+			} catch (e) {
+				const code = normalizeError(e).code;
+				this.log('error', { msg: 'atoms.do.activation_failed', code: 'ATOMS-E053', version: i + 1, cause: code });
+				throw new AtomsError('internal', `Rust Atom migration ${i + 1} failed (ATOMS-E053, ${code})`, { cause: e });
+			}
+		}
+		const collector = this.callbacks.newCollector();
+		this.beginWindow(collector);
+		try {
+			const result = await this.rust.run({ kind: 'activate' });
+			if (!result.ok) throw new AtomsError(result.error.code, result.error.message);
+			this.markIdentity(type, id, incarnation);
+			this.activations++;
+			this.rustBootMs = now() - t0;
+		} finally {
+			this.turnBudget = null;
+			this.callbacks.endWindow();
+			await this.rearmTimersInTurn();
+			await this.settleDeliveries(collector);
+		}
+	}
+
 	/**
 	 * Everything the guest runtime needs to bootstrap itself.
 	 *
@@ -1089,8 +1156,11 @@ export class AtomDurableObject extends DurableObject {
 		this.bridge.metaSet(META_KEYS.id, id);
 		this.bridge.metaSet(META_KEYS.bundleFormat, String(this.config.bundleFormat));
 		this.bridge.metaSet(META_KEYS.constructions, String(this.constructions));
+		if (!this.rust && this.bridge.metaGet(META_KEYS.runtime) !== null) {
+			this.bridge.metaSet(META_KEYS.runtime, 'php');
+		}
 		const abi = bundle?.manifest?.abi?.php;
-		if (typeof abi === 'string') this.bridge.metaSet(META_KEYS.abiPhp, abi);
+		if (!this.rust && typeof abi === 'string') this.bridge.metaSet(META_KEYS.abiPhp, abi);
 		if (this.bridge.metaGet(META_KEYS.createdAt) === null) {
 			this.bridge.metaSet(META_KEYS.createdAt, new Date().toISOString());
 		}
@@ -1246,6 +1316,8 @@ export class AtomDurableObject extends DurableObject {
 		// next.
 		const discarded = this.instance;
 		this.instance = null;
+		this.rust = null;
+		this.rustBootMs = null;
 		this.pending = null;
 		this.parkedTurn = null;
 		this.activationPromise = null;
@@ -1327,11 +1399,11 @@ export class AtomDurableObject extends DurableObject {
 			this.checkStoredIdentity(type, id);
 
 			const state = await this.inspectAtomState();
-			const hasResidentPhp =
+			const hasResidentGuest = !!this.rust ||
 				this.instance !== null && !this.instance.settled && this.parkedTurn !== null && !this.tx.open;
-			const hasAnyPhp = this.instance !== null || this.parkedTurn !== null;
+			const hasAnyGuest = !!this.rust || this.instance !== null || this.parkedTurn !== null;
 
-			if (!state.exists && !hasAnyPhp) {
+			if (!state.exists && !hasAnyGuest) {
 				// Absent ID or legacy constructor-only metadata: never boot PHP.
 				// Discard any leftover constructor-only scaffolding so storage
 				// stays genuinely empty, and report destroyed: false.
@@ -1351,7 +1423,7 @@ export class AtomDurableObject extends DurableObject {
 			// override the wire close frame with a custom code/reason.
 			this.retireAndCloseAllSockets();
 
-			if (hasResidentPhp) {
+			if (hasResidentGuest) {
 				const collector = this.callbacks.newCollector();
 				deactivateCollector = collector;
 				this.beginWindow(collector);
@@ -1386,7 +1458,7 @@ export class AtomDurableObject extends DurableObject {
 			this.log('info', {
 				msg: 'atoms.do.destroyed',
 				atom: { type, id },
-				was_resident: hasResidentPhp,
+				was_resident: hasResidentGuest,
 			});
 
 			return { ok: true, destroyed: true };
@@ -1634,10 +1706,13 @@ export class AtomDurableObject extends DurableObject {
 			php_booted: !!this.instance,
 			php_boot_ms: this.phpBootMs,
 			php_parked: !!this.parkedTurn,
-			guest_memory_bytes: this.instance ? guestMemoryBytes(this.instance.php) : null,
+			rust_booted: !!this.rust,
+			rust_boot_ms: this.rustBootMs,
+			guest_memory_bytes: this.rust ? this.rust.exports.memory.buffer.byteLength :
+				this.instance ? bundle.phpHost.guestMemoryBytes(this.instance.php) : null,
 			sql_calls_this_residency: this.bridge.sqlCalls,
 			user_version: Number.isFinite(userVersion) ? userVersion : 0,
-			transaction_open: this.tx.open,
+			transaction_open: this.tx.open || this.rust?.inTransaction === true,
 			last_poison: this.lastPoison,
 			bundle_format: this.config.bundleFormat,
 			callback_channel: this.callbacks.state,

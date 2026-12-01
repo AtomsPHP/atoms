@@ -61,8 +61,7 @@ final class DeployCommand extends AbstractCommand
         $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Package the selected environment without uploading or deploying');
         $this->addOption('outdir', null, InputOption::VALUE_REQUIRED, 'Retain Wrangler output in this directory (relative to the current directory)');
         $this->addOption('env', null, InputOption::VALUE_REQUIRED, 'Target environment');
-        $this->addOption('bundle', null, InputOption::VALUE_REQUIRED, 'Deploy a prebuilt bundle instead of building');
-        $this->addOption('manifest', null, InputOption::VALUE_REQUIRED, 'Manifest for --bundle (default: manifest.json beside it)');
+        $this->configureBundleOptions();
         $this->addOption('worker-dir', null, InputOption::VALUE_REQUIRED, 'Worker project directory (default: atoms-worker/ beside atoms.json)');
         $this->addOption('callback-url', null, InputOption::VALUE_REQUIRED, 'Callback URL for this deployment (beats ATOMS_CALLBACK_URL and atoms.json callback_url)');
     }
@@ -76,27 +75,17 @@ final class DeployCommand extends AbstractCommand
             return self::FAILURE;
         }
 
-        $bundleOpt = self::stringOption($input, 'bundle');
-        $manifestOpt = self::stringOption($input, 'manifest');
-        if ($bundleOpt === null && $manifestOpt !== null) {
-            $output->writeln('<error>' . ErrorCatalog::format(ErrorCode::ManifestWithoutBundle) . '</error>');
-
-            return self::FAILURE;
-        }
-
         $cwd = getcwd() ?: '.';
         $dryRun = $input->getOption('dry-run') === true;
         $outdir = self::stringOption($input, 'outdir');
         if ($outdir !== null) {
             $outdir = Path::makeAbsolute($outdir, $cwd);
         }
-        $bundlePath = $bundleOpt !== null ? Path::makeAbsolute($bundleOpt, $cwd) : null;
-        $manifestPath = $bundlePath !== null
-            ? ($manifestOpt !== null ? Path::makeAbsolute($manifestOpt, $cwd) : Path::join(\dirname($bundlePath), 'manifest.json'))
-            : null;
         $generated = null;
 
         try {
+            [$bundlePath, $manifestPath, $rustArtifacts] = self::bundlePaths($input);
+            $savedPhp = $bundlePath !== null;
             $config = $this->atomsJson($input);
             $target = CloudflareTarget::resolve(
                 $config,
@@ -142,32 +131,39 @@ final class DeployCommand extends AbstractCommand
             // cannot replace the bundle while a dev process is using it.
             $output->writeln('  Generated config: ' . self::relativeToRoot($config->rootDir, $generated->write()));
 
-            if ($bundlePath === null || $manifestPath === null) {
-                $output->writeln('Building bundle…');
-                $result = $this->builder->build($config, $config->rootDir . '/.atoms/build');
-                $bundlePath = $result->bundlePath;
-                $manifestPath = $result->manifestPath;
-                if ($result->vendor !== null && $result->vendor->prunedDataFiles !== []) {
-                    $output->writeln(sprintf(
-                        '<comment>note: %d vendor data-looking file(s) were pruned from the bundle and will not exist in the guest — run `atoms build` for the list.</comment>',
-                        \count($result->vendor->prunedDataFiles),
+            if ($rustArtifacts !== []) {
+                $this->stager->stageRust($target, $rustArtifacts, $bundlePath, $manifestPath);
+                $output->writeln('  Rust guest ABI: 1');
+            } else {
+                if ($bundlePath === null || $manifestPath === null) {
+                    $output->writeln('Building bundle…');
+                    $result = $this->builder->build($config, $config->rootDir . '/.atoms/build');
+                    $bundlePath = $result->bundlePath;
+                    $manifestPath = $result->manifestPath;
+                    if ($result->vendor !== null && $result->vendor->prunedDataFiles !== []) {
+                        $output->writeln(sprintf(
+                            '<comment>note: %d vendor data-looking file(s) were pruned from the bundle and will not exist in the guest — run `atoms build` for the list.</comment>',
+                            \count($result->vendor->prunedDataFiles),
+                        ));
+                    }
+                }
+
+                $output->writeln('Staging bundle into ' . $target->workerDir . '…');
+                $this->stager->stage($target, $bundlePath, $manifestPath);
+            }
+
+            if ($bundlePath !== null) {
+                $version = BundleStager::stagedPhpVersion($target);
+                if ($version === null) {
+                    throw new AtomsError(ErrorCode::WorkerDirectoryInvalid, ErrorCatalog::format(
+                        ErrorCode::WorkerDirectoryInvalid,
+                        ['environment' => $env, 'reason' => 'the staging script produced no bundle with a Worker PHP version header'],
                     ));
                 }
-            }
-
-            $output->writeln('Staging bundle into ' . $target->workerDir . '…');
-            $this->stager->stage($target, $bundlePath, $manifestPath);
-
-            $version = BundleStager::stagedPhpVersion($target);
-            if ($version === null) {
-                throw new AtomsError(ErrorCode::WorkerDirectoryInvalid, ErrorCatalog::format(
-                    ErrorCode::WorkerDirectoryInvalid,
-                    ['environment' => $env, 'reason' => 'the staging script produced no bundle with a Worker PHP version header'],
-                ));
-            }
-            $output->writeln('  Worker PHP: ' . $version . ($bundleOpt === null ? ' (current build)' : ' (saved bundle)'));
-            if ($bundleOpt !== null && !str_starts_with($version, $config->php . '.')) {
-                $output->writeln("<comment>  atoms.json selects PHP {$config->php} for new builds.</comment>");
+                $output->writeln('  Worker PHP: ' . $version . ($savedPhp ? ' (saved bundle)' : ' (current build)'));
+                if ($savedPhp && !str_starts_with($version, $config->php . '.')) {
+                    $output->writeln("<comment>  atoms.json selects PHP {$config->php} for new builds.</comment>");
+                }
             }
 
             $output->writeln(($dryRun ? 'Packaging Worker ' : 'Deploying Worker ') . $target->workerName . ' with wrangler…');

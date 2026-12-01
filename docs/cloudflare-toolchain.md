@@ -615,7 +615,12 @@ read from the environment (the account id may also come from `atoms.json`) and
 travel exactly one way: into the Wrangler child process's environment
 (`CloudflareTarget::credentialEnv()`). They are never written to a file, never
 logged, never echoed, and never sent anywhere but Cloudflare's own API by way
-of Wrangler.
+of Wrangler. The CLI removes Cloudflare authentication variables and both Atoms
+shared-secret variables from the environment inherited by subprocesses. Its
+Wrangler adapter explicitly supplies the selected account and token, and
+preserves Wrangler's own authentication variables (including its aliases) for
+that child. The PHP translator, Rust packager, callback URL check, Composer
+and Git helpers inherit ordinary settings such as `PATH` and `HOME`.
 
 The one echo in the whole toolchain is `action/action.yml`'s first step, which
 runs `echo "::add-mask::$CLOUDFLARE_API_TOKEN"`. That is GitHub's documented
@@ -1158,6 +1163,19 @@ or aliases for `$this`.
 The bundle translator must preserve the flag, including its absence.
 `tests/Integration/BundleBridgeTest.php` checks this through a build and
 translation.
+
+### Precompiled Rust guest artifacts
+
+Pass `--rust-bundle FILE` to `atoms dev` or `atoms deploy` for each precompiled Rust Atom. To serve PHP and Rust types together, also pass the saved PHP `--bundle` and its `--manifest` (defaults to `manifest.json` beside the PHP bundle).
+
+```sh
+atoms deploy --env production --bundle build/php.tar.gz --manifest build/manifest.json \
+  --rust-bundle build/counter.atmr --rust-bundle build/ledger.atmr --dry-run
+```
+
+Both commands take the Worker project lock. For a mixed deployment the PHP translator writes a temporary module beside the eventual entry. The installed `atoms-packager` checks the Worker’s ABI capability, each artifact’s descriptor, signatures and SHA-256, and duplicate types across the graph. It switches the entry after all modules validate. `atoms dev --no-build` reuses this staged graph, checking the Rust ABI against the installed Worker and the staged PHP version, when present, against `atoms.json`.
+
+The commands use the same environment resolution, generated Wrangler config and installed Wrangler as the PHP path. The native Laravel command wrappers forward the caller environment captured before application dotenv initialization. See the [Rust workflow](../rust/README.md) for compile and package commands.
 
 ## What `atoms deploy` does, end to end
 

@@ -1,0 +1,7 @@
+{
+  "project": "rust-counter",
+  "paths": { "atoms": "../counter" },
+  "environments": {
+    "local": { "worker_name": "rust-counter", "callback_url": "http://127.0.0.1:8000/atoms/callback" }
+  }
+}

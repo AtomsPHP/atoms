@@ -141,6 +141,39 @@ await check('a discarded instance settling late leaves the resident one untouche
 	assert.equal(stale[0].gen, 7, 'and names the generation it belonged to');
 });
 
+await check('a pending Rust callback cannot poll or poison a replacement residency', async () => {
+	const { RustHost } = await import('../src/rust-host.js');
+	const host = residency();
+	const old = Object.create(RustHost.prototype);
+	const reply = Promise.withResolvers();
+	host.identity = { type: 'RustCounter', id: 'example' };
+	host.phpGeneration = 1;
+	host.rust = old;
+	host.turnBudget = {};
+	host.config = { maxParkStepsPerTurn: 10 };
+	host.callbacks = {
+		serviceAppCall: async parked => { await reply.promise; parked.reply('{"ok":true}'); },
+		endWindow: () => assert.fail('closed the replacement window'),
+	};
+	host.poison = () => assert.fail('discarded the replacement guest');
+	old.owner = host;
+	old.generation = 1;
+	old.descriptor = { methods: { example: { args: [], result: 'null' } } };
+	old.capabilities = new Set(['app']);
+	old.step = name => {
+		assert.equal(name, 'turn_start', 'discarded guest must never be polled');
+		return { pending: { op: 'app.call' } };
+	};
+	const turn = host.runTurn({ kind: 'invoke', method: 'example', args: [] });
+	host.phpGeneration++;
+	const replacement = host.rust = {};
+	const budget = host.turnBudget = {};
+	reply.resolve();
+	await assert.rejects(turn, /Discarded Rust turn/);
+	assert.equal(host.rust, replacement);
+	assert.equal(host.turnBudget, budget);
+});
+
 await check('the resident instance still records its own run ending', async () => {
 	const host = residency();
 	const a = bootInstance(host, 1);

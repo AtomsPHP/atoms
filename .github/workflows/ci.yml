@@ -9,6 +9,35 @@ permissions:
   contents: read
 
 jobs:
+  laravel-rust:
+    name: Laravel for Rust and Rust guest ABI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cloudflare/worker/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, curl, dom, mbstring
+          coverage: none
+      - name: Install the fixtures and locked toolchains
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y redis-server libsqlite3-dev
+          composer install --no-interaction --no-progress
+          npm ci --prefix cloudflare/worker
+          cd rust
+          cargo --version
+          cargo fetch --locked
+      - name: Run application and Worker acceptance tests
+        run: rust/tests/check.sh
+
   php-embed:
     name: PHP 8.3 embed in workerd
     runs-on: ubuntu-26.04

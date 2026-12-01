@@ -13,7 +13,7 @@ use Atoms\Cli\Process\ProcessRunner;
  */
 final class FakeProcessRunner implements ProcessRunner
 {
-    /** @var list<array{command: list<string>, cwd: ?string, env: array<string, string>, stdin: ?string}> */
+    /** @var list<array{command: list<string>, cwd: ?string, env: array<string, string|false>, stdin: ?string}> */
     public array $runs = [];
 
     /** @var array<string, string> binary name => resolved path */
