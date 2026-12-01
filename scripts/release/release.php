@@ -757,6 +757,19 @@ Illuminate Database {$bridgeMajors}, independently of your application's Laravel
 `atoms/symfony` supports Symfony 6.4 and 7.x. CI tests the bundle on Symfony
 6.4 and 7.4. The standalone `atoms/cli` also supports Symfony 8 components.
 
+## Laravel for Rust and Rust Atoms
+
+The Rust crates are versioned and published on crates.io independently of the
+PHP/npm coordinated release number:
+
+| Component | Version / requirement | Notes |
+|---|---|---|
+| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `0.1.0` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
+| `laravel-rust` | `=0.1.1` | Host framework supported by `atoms-laravel` (imported as `laravel`) |
+| Rust guest ABI | `1` (`wasm32-unknown-unknown`) | Advertised in `atoms-worker/release/rust-abi`; requires a Worker runtime and `atoms/cli` release with Rust guest ABI 1 and `--rust-bundle` support |
+
+Add `atoms-harness` to the Atom crate's `[dev-dependencies]` for native SQLite tests.
+
 MARKDOWN;
 }
 

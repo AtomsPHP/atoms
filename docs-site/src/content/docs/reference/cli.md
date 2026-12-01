@@ -70,7 +70,7 @@ credentials. Use `--outdir <directory>` to keep the packaged files. See
 
 To restore a selected Worker version, follow [Rollback](/guides/rollback/).
 
-After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to rebuild the staged bundle. The `--no-build` option requires a staged bundle for the selected PHP series. `atoms deploy` prints the exact interpreter version before invoking Wrangler. With `--bundle`, the saved manifest selects the PHP series, even if the project's current setting differs.
+After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to rebuild the staged bundle. The `--no-build` option requires a staged bundle compatible with the installed Worker (the staged Rust ABI, when present, must match `atoms-worker/release/rust-abi`, and the staged PHP series, when present, must match `atoms.json`). `atoms deploy` prints the exact PHP interpreter version when staging PHP Atoms before invoking Wrangler. With `--bundle`, the saved manifest selects the PHP series, even if the project's current setting differs.
 
 ## Command options
 
@@ -80,14 +80,26 @@ After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to reb
 - **`validate`** — `--json` for machine-readable output.
 - **`build`** — `--fast` skips the vendor stage (refuses with `ATOMS-E107` if `atoms-composer.json` declares packages); `--out` (defaults to `.atoms/build`).
 - **`diff`** — `--against` a saved `manifest.json` to compare with the current one.
-- **`dev`** — `--env` (required), `--port` (defaults to `8787`), `--callback-url` (overrides everything else; otherwise `ATOMS_CALLBACK_URL` from the environment this command was started with, then from `.env.atoms.<env>`, then the selected environment's `callback_url`), `--worker-dir` (defaults to `atoms-worker/` beside `atoms.json`), `--no-build` to reuse the bundle already staged in the Worker project.
-- **`deploy`** — `--env` (required), `--dry-run` to package without uploading or deploying, `--outdir` to retain Wrangler output (relative to the current directory; also accepted on a real deploy), `--bundle` to deploy a prebuilt bundle instead of building (relative to the current directory), `--manifest` (requires `--bundle`; relative to the current directory, defaulting to `manifest.json` beside `--bundle`), `--worker-dir`, `--callback-url` (overrides everything else; otherwise `ATOMS_CALLBACK_URL` from the environment this command was started with, then from `.env.atoms.<env>`, then the selected environment's `callback_url` — the same order `dev` uses).
+- **`dev`** — `--env` (required), `--port` (defaults to `8787`), `--callback-url` (overrides everything else; otherwise `ATOMS_CALLBACK_URL` from the environment this command was started with, then from `.env.atoms.<env>`, then the selected environment's `callback_url`), `--worker-dir` (defaults to `atoms-worker/` beside `atoms.json`), `--bundle` to stage a prebuilt PHP bundle instead of building (relative to the current directory), `--manifest` (requires `--bundle`; relative to the current directory, defaulting to `manifest.json` beside `--bundle`), `--rust-bundle` (repeatable, one per precompiled `.atmr` Rust Atom artifact; combine with `--bundle` for a mixed PHP + Rust Worker), `--no-build` to reuse the bundle already staged in the Worker project (cannot be combined with `--bundle` or `--rust-bundle`).
+- **`deploy`** — `--env` (required), `--dry-run` to package without uploading or deploying, `--outdir` to retain Wrangler output (relative to the current directory; also accepted on a real deploy), `--bundle` to deploy a prebuilt PHP bundle instead of building (relative to the current directory), `--manifest` (requires `--bundle`; relative to the current directory, defaulting to `manifest.json` beside `--bundle`), `--rust-bundle` (repeatable, one per precompiled `.atmr` Rust Atom artifact; combine with `--bundle` for a mixed PHP + Rust Worker), `--worker-dir`, `--callback-url` (overrides everything else; otherwise `ATOMS_CALLBACK_URL` from the environment this command was started with, then from `.env.atoms.<env>`, then the selected environment's `callback_url` — the same order `dev` uses).
 - **`status`**, **`secrets:list`**, **`shared-secret:unset`** — `--env` (required), `--worker-dir`.
 - **`rollback [VERSION]`** — `--env` (required), `--message`/`-m`, `--worker-dir`. `VERSION` defaults to the previous version.
 - **`secrets:set KEY [VALUE]`** — `--env` (required), `--worker-dir`. Reads the value from stdin when the `VALUE` argument is omitted.
 - **`shared-secret:set`** — `--env` (required), `--worker-dir`, `--previous` to target `ATOMS_SHARED_SECRET_PREVIOUS` instead of `ATOMS_SHARED_SECRET`, `--force` to overwrite an existing value. Reads the secret from stdin. Leaves an existing secret unchanged unless you pass `--force`.
 - **`token`** — `--worker-dir` (defaults to `atoms-worker/` beside `atoms.json`). There is no `--env`: the bearer is derived from `ATOMS_SHARED_SECRET` alone, and the Worker directory is the same for every environment.
 - `ai:install` accepts the common `--root` option. It regenerates the project skills and the section between the Atoms markers in `AGENTS.md`.
+
+## Rust packager (`atoms-packager`)
+
+Install the standalone Rust Atom packager with `cargo install --locked atoms-packager`. When you pass `--rust-bundle` to `atoms dev` or `atoms deploy`, the CLI invokes `atoms-packager` from `PATH` to validate and stage the `.atmr` artifacts.
+
+| Subcommand | Purpose |
+|---|---|
+| `pack <DESCRIPTOR> <WASM> <OUTPUT>` | Validate `atom.json` and the compiled `wasm32-unknown-unknown` module against Rust guest ABI 1, and write a deterministic `.atmr` artifact with its ordered SQL migrations and SHA-256 trailer. |
+| `validate <ARTIFACT>` | Verify the artifact checksum, format, descriptor, and Wasm ABI without staging. |
+| `stage <ARTIFACT>... --worker <DIR> [--php <FILE>]` | Check `release/rust-abi` in `<DIR>`, reject duplicate Atom types, write content-addressed `.wasm` dependencies, and atomically update `src/bundle.generated.js` (optionally merging a generated PHP bundle from `<DIR>/src`). |
+
+See [Rust Atoms](/guides/rust-atoms/) for the full compile, pack, and deploy workflow.
 
 ## Secrets
 
