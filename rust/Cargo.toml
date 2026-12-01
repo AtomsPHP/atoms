@@ -8,8 +8,13 @@ version = "0.1.0"
 rust-version = "1.99"
 license = "MIT"
 publish = false
+repository = "https://github.com/AtomsPHP/atoms"
+readme = "README.md"
 
 [workspace.dependencies]
+atoms-wire = { path = "wire", version = "0.1.0" }
+atoms-client = { path = "client", version = "0.1.0" }
+atoms-callbacks = { path = "callbacks", version = "0.1.0" }
 laravel = { package = "laravel-rust", version = "=0.1.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }

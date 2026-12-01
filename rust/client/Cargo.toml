@@ -4,10 +4,13 @@ edition.workspace = true
 version.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme.workspace = true
+description = "Framework-independent client for calling Atoms from Rust"
 
 [dependencies]
-atoms-wire = { path = "../wire" }
+atoms-wire.workspace = true
 async-trait = "0.1"
 base64 = "0.22"
 hex = "0.4"

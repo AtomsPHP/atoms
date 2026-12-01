@@ -1,11 +1,16 @@
 [package]
 name = "atoms-guest"
-version = "0.1.0"
-edition = "2024"
-publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme.workspace = true
+description = "Wasm guest SDK for implementing Rust Atoms"
 
 [dependencies]
-atoms-wire = { path = "../wire" }
+atoms-wire.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 base64 = "0.22"

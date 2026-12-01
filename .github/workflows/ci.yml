@@ -12,6 +12,8 @@ jobs:
   laravel-rust:
     name: Laravel for Rust and Rust guest ABI
     runs-on: ubuntu-latest
+    outputs:
+      pending-crates: ${{ steps.crates.outputs.pending }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +39,57 @@ jobs:
           cargo fetch --locked
       - name: Run application and Worker acceptance tests
         run: rust/tests/check.sh
+      - name: Verify crates from their packaged sources
+        run: bash rust/release-crates.sh check
+      - id: crates
+        name: Check which crate versions need publishing
+        if: github.event_name == 'push' && github.repository == 'AtomsPHP/atoms' && github.ref == 'refs/heads/main'
+        run: |
+          pending=$(bash rust/release-crates.sh pending)
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+
+  publish-rust-crates:
+    name: Publish Rust crates
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'AtomsPHP/atoms' &&
+      github.ref == 'refs/heads/main' &&
+      needs.laravel-rust.outputs.pending-crates != ''
+    needs: laravel-rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: rust-release
+    concurrency:
+      group: rust-crates-io
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: crates
+        name: Refresh the crate list before publishing
+        run: |
+          pending=$(bash rust/release-crates.sh pending)
+          echo "pending=$pending" >> "$GITHUB_OUTPUT"
+      - name: Publish on crates.io
+        if: steps.crates.outputs.pending != ''
+        working-directory: rust
+        env:
+          PENDING_CRATES: ${{ steps.crates.outputs.pending }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+        run: |
+          if [[ -z "$CARGO_REGISTRY_TOKEN" ]]; then
+            echo "::error::Set CRATES_IO_TOKEN in the rust-release GitHub environment."
+            exit 1
+          fi
+          read -r -a crates <<< "$PENDING_CRATES"
+          args=()
+          for crate in "${crates[@]}"; do
+            args+=(-p "$crate")
+          done
+          # The Rust CI job already built the unpacked archives. Keep dependency
+          # build scripts out of the step that receives the registry token.
+          cargo publish --locked --no-verify --all-features --registry crates-io "${args[@]}"
 
   php-embed:
     name: PHP 8.3 embed in workerd

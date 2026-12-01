@@ -12,7 +12,13 @@ The native application runs Laravel for Rust 0.1.1. The Rust Atom runs in a sepa
 | `harness` | Native SQLite and fake host operations for guest tests |
 | `packager` | Native tool for validating, packaging and staging precompiled modules |
 
-The workspace pins Rust 1.100.1, the Wasm target and the dependency lockfile. The local crates are marked `publish = false`. The tested Worker uses Wrangler 4.165.0 and workerd 1.20261118.1.
+The workspace pins Rust 1.100.1, the Wasm target and the dependency lockfile. The tested Worker uses Wrangler 4.165.0 and workerd 1.20261118.1.
+
+## Install from crates.io
+
+Use `cargo add atoms-laravel` in a Laravel for Rust app, or `cargo add atoms-client` for the framework-independent client. Add `atoms-guest` to the separate crate that compiles your Atom to Wasm. Install the packaging command with `cargo install --locked atoms-packager`.
+
+Deploying Rust Atoms also requires a Worker scaffold that supports Rust guest ABI 1 and an Atoms CLI release with `--rust-bundle` support. The checkout instructions below build and use those components from source.
 
 ## Run the RustCounter application
 

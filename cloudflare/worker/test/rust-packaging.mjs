@@ -196,7 +196,7 @@ try {
     const upgrade = join(temp, 'rust');
     const catalog = 'packages/core/resources/errors.json';
     cpSync(join(repo, catalog), join(temp, catalog));
-    cpSync(rust, upgrade, { recursive: true, filter: (path) =>
+    cpSync(rust, upgrade, { recursive: true, verbatimSymlinks: true, filter: (path) =>
         !['target', '.atoms', 'atoms-worker', '.wrangler'].includes(basename(path)) && !basename(path).startsWith('.env') });
     const next = join(upgrade, 'counter/atom.json');
     const migration = 'migrations/002_note.sql';

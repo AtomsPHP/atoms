@@ -4,13 +4,16 @@ edition.workspace = true
 version.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme.workspace = true
+description = "Atoms service provider and HTTP transport for Laravel for Rust"
 
 [dependencies]
-atoms-client = { path = "../client" }
+atoms-client.workspace = true
 async-trait = "0.1"
 laravel.workspace = true
-atoms-callbacks = { path = "../callbacks" }
+atoms-callbacks.workspace = true
 
 [features]
 database = ["atoms-callbacks/database"]

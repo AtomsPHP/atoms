@@ -3,7 +3,7 @@ mod module;
 
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
-use serde_json::{Value, json};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -178,18 +178,10 @@ fn main() -> ExitCode {
     match run(Cli::parse().command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let catalog: Value =
-                serde_json::from_str(include_str!("../../../packages/core/resources/errors.json"))
-                    .expect("error catalog");
-            let entry = catalog["errors"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|v| v["code"] == "ATOMS-E042")
-                .unwrap();
+            let reason = format!("{error:#}");
             eprintln!(
-                "ATOMS-E042: {error:#}. Fix: {}",
-                entry["fix"].as_str().unwrap()
+                "{}",
+                atoms_wire::catalog("ATOMS-E042", &[("reason", &reason)])
             );
             ExitCode::FAILURE
         }

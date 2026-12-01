@@ -295,6 +295,7 @@ name = "atoms-packager"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "atoms-wire",
  "clap",
  "serde",
  "serde_json",

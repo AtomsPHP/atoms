@@ -15,8 +15,7 @@ struct Entry {
 
 pub fn catalog(code: &str, params: &[(&str, &str)]) -> String {
     static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../packages/core/resources/errors.json"))
-            .expect("valid Atoms catalog")
+        serde_json::from_str(include_str!("../resources/errors.json")).expect("valid Atoms catalog")
     });
     let Some(entry) = CATALOG.errors.iter().find(|e| e.code == code) else {
         return code.into();

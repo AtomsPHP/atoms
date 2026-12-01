@@ -175,7 +175,7 @@ mod tests {
             STANDARD.encode(keys.ticket),
             "oAhR1o7PQdNULciqv8FZkgnlJ89a48C5wpdSEMXHBoA="
         );
-        let vectors = include_str!("../../../docs/ws-ticket-protocol.md");
+        let vectors = include_str!("../tests/fixtures/ws-ticket-protocol.md");
         let nonce = std::array::from_fn(|i| i as u8);
         let claims = BTreeMap::from([
             ("client_id".into(), "u-42".into()),
