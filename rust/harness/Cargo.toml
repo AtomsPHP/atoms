@@ -1,13 +1,15 @@
 [package]
 name = "atoms-harness"
-version = "0.1.0"
-edition = "2024"
-publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = ["crates-io"]
+repository.workspace = true
+readme.workspace = true
+description = "Native SQLite and fake host operations for testing Rust Atoms"
 
 [dependencies]
-atoms-guest = { path = "../guest" }
+atoms-guest.workspace = true
 rusqlite = { version = "0.37", features = ["bundled"] }
-serde_json = "1"
-
-[dev-dependencies]
-atoms-counter = { path = "../counter" }
+serde_json.workspace = true

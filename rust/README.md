@@ -16,7 +16,9 @@ The workspace pins Rust 1.100.1, the Wasm target and the dependency lockfile. Th
 
 ## Install from crates.io
 
-Use `cargo add atoms-laravel` in a Laravel for Rust app, or `cargo add atoms-client` for the framework-independent client. Add `atoms-guest` to the separate crate that compiles your Atom to Wasm. Install the packaging command with `cargo install --locked atoms-packager`.
+Use `cargo add atoms-laravel` in a Laravel for Rust app, or `cargo add atoms-client` for the framework-independent client. Install the packaging command with `cargo install --locked atoms-packager`.
+
+In the crate that implements your Atom, add the Wasm SDK with `cargo add atoms-guest`. For native tests, run `cargo add --dev atoms-harness`. Create a fresh `Harness` with your SQL migrations and a callback that supplies fake host responses, then pass `harness.context(atom_type, id)` to your guest handler.
 
 Deploying Rust Atoms also requires a Worker scaffold that supports Rust guest ABI 1 and an Atoms CLI release with `--rust-bundle` support. The checkout instructions below build and use those components from source.
 

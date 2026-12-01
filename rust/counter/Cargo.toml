@@ -8,4 +8,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-atoms-guest = { path = "../guest" }
+atoms-guest.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+atoms-harness = { path = "../harness" }

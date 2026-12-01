@@ -244,6 +244,7 @@ name = "atoms-counter"
 version = "0.1.0"
 dependencies = [
  "atoms-guest",
+ "atoms-harness",
 ]
 
 [[package]]
@@ -274,7 +275,6 @@ dependencies = [
 name = "atoms-harness"
 version = "0.1.0"
 dependencies = [
- "atoms-counter",
  "atoms-guest",
  "rusqlite",
  "serde_json",

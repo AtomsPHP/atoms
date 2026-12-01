@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-crates=(atoms-wire atoms-client atoms-callbacks atoms-laravel atoms-guest atoms-packager)
+crates=(atoms-wire atoms-client atoms-callbacks atoms-laravel atoms-guest atoms-harness atoms-packager)
 
 case "${1:-}" in
     check)

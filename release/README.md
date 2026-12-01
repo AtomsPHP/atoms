@@ -35,13 +35,14 @@ preflight passes.
 ## Publishing Rust crates
 
 The CI workflow publishes missing versions of `atoms-wire`, `atoms-client`,
-`atoms-callbacks`, `atoms-laravel`, `atoms-guest` and `atoms-packager` on a push
-to `main` after the Rust acceptance and crate packaging checks pass. The Rust
-workspace version and internal dependency requirements are in `rust/Cargo.toml`.
+`atoms-callbacks`, `atoms-laravel`, `atoms-guest`, `atoms-harness` and
+`atoms-packager` on a push to `main` after the Rust acceptance and crate
+packaging checks pass. The Rust workspace version and internal dependency
+requirements are in `rust/Cargo.toml`.
 PHP and npm packages use the tagged release workflow described above.
 
 Before merging the first Rust release, create a short-lived crates.io API
-token with the `publish-new` scope for the six crate names. In the
+token with the `publish-new` scope for the crate names listed above. In the
 `AtomsPHP/atoms` GitHub repository, create the `rust-release` environment,
 allow deployments from `main`, and add the token as the environment secret
 `CRATES_IO_TOKEN`. The crates.io account behind that token will own the new

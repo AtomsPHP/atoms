@@ -12,6 +12,7 @@ repository = "https://github.com/AtomsPHP/atoms"
 readme = "README.md"
 
 [workspace.dependencies]
+atoms-guest = { path = "guest", version = "0.1.0" }
 atoms-wire = { path = "wire", version = "0.1.0" }
 atoms-client = { path = "client", version = "0.1.0" }
 atoms-callbacks = { path = "callbacks", version = "0.1.0" }
