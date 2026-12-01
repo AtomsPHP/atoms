@@ -70,7 +70,7 @@ To deploy PHP and Rust Atoms in the same Worker, build your PHP bundle first and
 ```bash
 vendor/bin/atoms build
 vendor/bin/atoms deploy --env production \
-  --bundle .atoms/build/bundle.tar.gz \
+  --bundle .atoms/build/bundle-<content-hash>.tar.gz \
   --manifest .atoms/build/manifest.json \
   --rust-bundle .atoms/counter.atmr
 ```

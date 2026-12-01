@@ -128,7 +128,7 @@ Each method requires the matching capability in `atom.json`:
 
 Because `handle` takes a `Context` backed by the `atoms_guest::Host` trait, you can unit test your Rust Atom natively without compiling to Wasm or starting `workerd`.
 
-Add the native test harness and Tokio test runner to your Atom crate.
+Add the native test harness and Tokio test runner to your Atom crate:
 
 ```toml title="Cargo.toml"
 [dev-dependencies]
@@ -215,14 +215,14 @@ To serve PHP Atoms and Rust Atoms from the same Worker, build your PHP bundle fi
 ```bash
 vendor/bin/atoms build
 vendor/bin/atoms dev --env local \
-  --bundle .atoms/build/bundle.tar.gz \
+  --bundle .atoms/build/bundle-<content-hash>.tar.gz \
   --manifest .atoms/build/manifest.json \
   --rust-bundle .atoms/my-counter.atmr
 ```
 
 ```bash
 vendor/bin/atoms deploy --env production \
-  --bundle .atoms/build/bundle.tar.gz \
+  --bundle .atoms/build/bundle-<content-hash>.tar.gz \
   --manifest .atoms/build/manifest.json \
   --rust-bundle .atoms/my-counter.atmr
 ```

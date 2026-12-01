@@ -110,4 +110,4 @@ PHP/npm coordinated release number:
 | `laravel-rust` | `=0.1.1` | Host framework supported by `atoms-laravel` (imported as `laravel`) |
 | Rust guest ABI | `1` (`wasm32-unknown-unknown`) | Advertised in `atoms-worker/release/rust-abi`; requires a Worker runtime and `atoms/cli` release with Rust guest ABI 1 and `--rust-bundle` support |
 
-Add `atoms-harness` to the Atom crate’s `[dev-dependencies]` for native SQLite tests.
+Add `atoms-harness` to the Atom crate's `[dev-dependencies]` for native SQLite tests.
