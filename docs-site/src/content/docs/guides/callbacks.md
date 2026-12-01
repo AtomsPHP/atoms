@@ -41,8 +41,9 @@ contract](/concepts/adapters/) for what a host must provide.
 
 ## Store callback nonces
 
-Laravel and Symfony ship Redis and database nonce stores. Select one through
-`callback_nonce` configuration. The [Laravel setup](/getting-started/laravel/#configure-callback-replay-protection)
+Laravel, [Laravel for Rust](/getting-started/laravel-rust/#configure-callback-replay-protection), and Symfony ship Redis and database nonce stores. Select one through
+`callback_nonce` configuration (or `ATOMS_CALLBACK_NONCE_DRIVER` in Laravel for Rust). The [Laravel setup](/getting-started/laravel/#configure-callback-replay-protection),
+[Laravel for Rust setup](/getting-started/laravel-rust/#configure-callback-replay-protection),
 and [Symfony setup](/getting-started/symfony/#configure-callback-replay-protection)
 show the settings and migration commands.
 

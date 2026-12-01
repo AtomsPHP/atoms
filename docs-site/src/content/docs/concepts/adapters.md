@@ -24,6 +24,17 @@ Every supported host supplies:
 
 A [conformance suite](https://github.com/AtomsPHP/atoms/tree/main/tests/Integration/Adapters) checks this contract against the Laravel, Symfony, and plain-PHP adapters.
 
+## Laravel for Rust
+
+The native [`atoms-laravel`](/getting-started/laravel-rust/) crate implements the same host contract for `laravel-rust` (`0.1.1`) applications on top of `atoms-client` and `atoms-callbacks`:
+
+- **Outbound HTTP**: Laravel's HTTP client in application scope (so Laravel's HTTP fake can intercept calls).
+- **Configuration and container**: `AtomsServiceProvider` registers `AtomsConfig`, binds `Client` as an async singleton, and adds the `atoms:dev`, `atoms:deploy`, `atoms:status`, and `atoms:rollback` command wrappers.
+- **Callback route, Methods, and jobs**: mounts `POST /atoms/callback` (configurable), resolves services in request scope for handlers registered via `CallbackConfig::method()`, and dispatches typed Laravel jobs registered via `CallbackConfig::job()`.
+- **Ticket minting and replay defense**: derives bearer, callback, and ticket keys with the same HKDF labels and ships database, Redis, and explicit test memory nonce stores.
+
+Its callback receiver is verified against the PHP adapters' shared `CallbackCases::all()` case table.
+
 ## Before you deploy
 
 Configure Redis or database nonce storage before accepting callbacks. The
