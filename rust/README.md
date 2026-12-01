@@ -20,7 +20,7 @@ Use `cargo add atoms-laravel` in a Laravel for Rust app, or `cargo add atoms-cli
 
 In the crate that implements your Atom, add the Wasm SDK with `cargo add atoms-guest`. For native tests, run `cargo add --dev atoms-harness`. Create a fresh `Harness` with your SQL migrations and a callback that supplies fake host responses, then pass `harness.context(atom_type, id)` to your guest handler.
 
-Deploying Rust Atoms also requires a Worker scaffold that supports Rust guest ABI 1 and an Atoms CLI release with `--rust-bundle` support. The checkout instructions below build and use those components from source.
+Deploying Rust Atoms requires matching versions of `atoms/cli` and `@atomsphp/runtime-cloudflare`. Version 0.12.0 introduced `--rust-bundle` and Rust guest ABI 1. The checkout instructions below build and use those components from source.
 
 ## Run the RustCounter application
 

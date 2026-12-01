@@ -5,6 +5,18 @@ the Cloudflare runtime, and deploy Action use one coordinated version.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
+- Laravel for Rust 0.1.1 applications can use the `atoms-laravel` crate to
+  call PHP or Rust Atoms, handle signed callbacks, dispatch jobs, and issue
+  WebSocket tickets. The Rust crates are available on crates.io at 0.1.0.
+- The Cloudflare Worker supports Rust guest ABI 1. Compile an Atom to
+  `wasm32-unknown-unknown`, package it with `atoms-packager`, and pass its
+  artifact to `atoms dev --rust-bundle` or `atoms deploy --rust-bundle`.
+  Rust Atoms can run alone or alongside PHP Atoms in the same Worker.
+- Contributors can build PHP 8.3.32 for workerd with a statically linked
+  Rust bridge using the build scripts in `cloudflare/php-wasm-build/`.
+
 ## [0.11.0] - 2026-11-27
 
 - An Atom can make outbound HTTPS requests with `$this->http()->request(...)`.
@@ -675,3 +687,5 @@ deploy workflow, and the Cloudflare Durable Object PHP runtime.
 [0.10.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.10.0
 
 [0.11.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.11.0
+
+[0.12.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.12.0
