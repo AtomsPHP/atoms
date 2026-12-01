@@ -3,69 +3,44 @@ title: Laravel for Rust quickstart
 description: Call PHP or Rust Atoms, receive signed callbacks, mint WebSocket tickets, and run deployment commands from a Laravel for Rust application.
 ---
 
-A Laravel for Rust (`laravel-rust = 0.1.1`) application can call existing PHP Atoms and [Rust-authored Atoms](/guides/rust-atoms/) by type and ID, destroy instances, receive signed callbacks, dispatch typed Laravel jobs, issue WebSocket tickets, and forward CLI commands to `atoms`.
-
-A complete runnable sample lives in [`rust/example/`](https://github.com/AtomsPHP/atoms/tree/main/rust/example).
+This guide adds a counter endpoint to a Laravel for Rust application. The route calls a PHP Atom that stores the count for each ID in SQLite. The same client can call [Rust-authored Atoms](/guides/rust-atoms/).
 
 ## Prerequisites and installation
 
-- Rust `1.100.1` via `rustup` (MSRV `1.99`, edition `2024`)
-- `laravel-rust` `0.1.1` (imported as `laravel`)
-- Composer 2, PHP 8.3–8.6, and Node.js 22.12.0 or later for `atoms/cli` and the Cloudflare Worker runtime
+Install the Laravel CLI, then create the application and configure its database as described in [Laravel's installation guide](https://laravel.com/rust/docs).
 
-Add `atoms-laravel` to your Laravel for Rust application (or `atoms-client` for a framework-independent Rust application):
+```bash
+laravel new --rust atoms-demo
+cd atoms-demo
+```
+
+Install the [Atoms CLI prerequisites](/getting-started/install/#requirements), then add the adapter and CLI from the application root. Atoms 0.12.1 requires `laravel-rust` 0.1.1, so Cargo may downgrade the framework when you add the adapter. Keep the starter's existing `laravel-rust` dependency and features.
 
 ```bash
 cargo add atoms-laravel
+composer require --dev atoms/cli
+vendor/bin/atoms init
 ```
 
-Enable the `database` (or `database-sqlite`) and/or `redis` feature on `atoms-laravel` if your application receives callbacks:
-
-```toml title="Cargo.toml"
-[dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.1", default-features = false }
-atoms-laravel = { version = "0.12.1", features = ["database-sqlite"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["arbitrary_precision"] }
-```
-
-To run a local Worker or deploy from this project, install `atoms/cli` and scaffold `atoms-worker/` with `@atomsphp/runtime-cloudflare` as described in [Install](/getting-started/install/#initialize-the-project). If you also package and deploy Rust-authored Atoms, install the packager with `cargo install --locked atoms-packager`; see [Rust Atoms](/guides/rust-atoms/#compile-pack-and-validate).
+Run the Worker scaffold command printed by `atoms init`, then run `npm ci` in `atoms-worker/`. Return to the application root for the remaining steps. [Initialize the project](/getting-started/install/#initialize-the-project)
 
 ## Register the provider
 
-Capture the caller's environment as the first statement in `main()` before `Application::configure()` runs. This preserves shell and CI credentials before Laravel loads `.env`, so the CLI wrappers behave identically to `vendor/bin/atoms`:
+In `src/main.rs`, capture the caller's environment at the start of the existing `main` function. The Atoms CLI commands use the shell environment captured here when they run, even after Laravel has loaded the application's `.env`.
 
 ```rust title="src/main.rs"
-fn main() -> std::process::ExitCode {
+fn main() -> ExitCode {
     atoms_laravel::commands::CallerEnv::capture();
-    my_app::configure().run()
+    app::configure().run()
 }
 ```
 
-Register `AtomsServiceProvider` in your application builder:
+In `src/app.rs`, register the provider by adding this call to the existing `Application::configure()` chain.
 
-```rust title="src/lib.rs"
-use atoms_laravel::{AtomsConfig, AtomsServiceProvider, Client};
-use axum::extract::Path;
-use laravel::{
-    Application,
-    container::Inject,
-    foundation::ApplicationBuilder,
-    http::{HeaderMap, Json},
-};
-use serde_json::{Value, json};
-
-pub fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .with_providers(|providers| {
-            providers.add(AtomsServiceProvider);
-        })
-        .with_routing(|routing, _| {
-            routing.routes(|routes| {
-                routes.post("/counters/{id}/{by}", increment_and_read);
-            });
-        })
-}
+```rust title="src/app.rs"
+.with_providers(|providers| {
+    providers.add(atoms_laravel::AtomsServiceProvider);
+})
 ```
 
 `AtomsServiceProvider` registers `AtomsConfig`, binds `Client` as an async singleton backed by Laravel's HTTP client, mounts the callback route, and adds the `atoms:dev`, `atoms:deploy`, `atoms:status`, and `atoms:rollback` commands.
@@ -86,7 +61,7 @@ You can override any field on `AtomsConfig` (including `retry`) inside `.with_co
 ```rust
 .with_config(|config, env| {
     if let Some(endpoint) = env.get("ATOMS_BASE_URL") {
-        config.section_mut::<AtomsConfig>().endpoint = endpoint;
+        config.section_mut::<atoms_laravel::AtomsConfig>().endpoint = endpoint;
     }
 })
 ```
@@ -95,14 +70,48 @@ An invalid or missing `ATOMS_SHARED_SECRET` (or invalid `ATOMS_SHARED_SECRET_PRE
 
 ## Call an Atom
 
-Inject `Client` in any route handler with `Inject<Client>`. The same client calls both PHP Atoms and Rust-authored Atoms by wire type name and ID:
+Create the PHP Atom and its first migration from the application root.
 
-```rust
+```bash
+vendor/bin/atoms make:atom Counter --with-migration
+```
+
+Add these methods inside the generated `Counter` class.
+
+```php title="app/Atoms/Counter.php"
+public function increment(int $by): int
+{
+    $this->db()->execute('UPDATE counter SET value = value + ?', [$by]);
+    return $this->getValue();
+}
+
+public function getValue(): int
+{
+    return (int) $this->db()->query('SELECT value FROM counter')[0]['value'];
+}
+```
+
+Initialize each new counter with one row.
+
+```sql title="app/Atoms/Counter/migrations/001_initial.sql"
+CREATE TABLE counter (value INTEGER NOT NULL);
+INSERT INTO counter (value) VALUES (0);
+```
+
+In `src/routes/api.rs`, add this line inside the existing `routes` function. Laravel adds the `/api` prefix to routes in this file.
+
+```rust title="src/routes/api.rs"
+route.post("/counters/{id}/{by}", increment_and_read);
+```
+
+Add the handler in the same file. The starter already imports `laravel::prelude::*` and `serde_json::json`. Laravel supplies the client through `Inject` and reads the ID and increment from the URL through `Params`.
+
+```rust title="src/routes/api.rs"
 async fn increment_and_read(
-    client: Inject<Client>,
-    Path((id, by)): Path<(String, i64)>,
-    headers: HeaderMap,
-) -> laravel::Result<Json<Value>> {
+    client: Inject<atoms_laravel::Client>,
+    Params((id, by)): Params<(String, i64)>,
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<Json<serde_json::Value>> {
     let client = client.with_traceparent(
         headers.get("traceparent").and_then(|h| h.to_str().ok()),
     );
@@ -121,6 +130,29 @@ async fn increment_and_read(
 - **Destroying an Atom:** call `client.destroy("Counter", &id).await?`. It sends a single `DELETE` request with no automatic retries and returns `true` if an existing instance was removed or `false` if it was already absent. See [Destroying an Atom](/concepts/lifecycle/#destroying-an-atom).
 
 To call a Rust Atom, pass its wire type (for example, `"RustCounter"`) in place of `"Counter"`. To give handlers typed methods such as `increment(by)` and `get_value()`, wrap `Client::call` in an application type; the [example application's `Counter`](https://github.com/AtomsPHP/atoms/blob/main/rust/example/src/counter.rs) shows how to do this for both PHP `Counter` and `RustCounter`.
+
+## Test and run locally
+
+From the application root, start the local Atoms Worker using the `staging` configuration created by `atoms init`.
+
+```bash
+laravel atoms:dev --env staging
+```
+
+The command writes a shared development secret to the app's `.env` and the Worker's `atoms-worker/.dev.vars`. Once the Worker is ready, start Laravel in a second terminal from the same directory.
+
+```bash
+laravel dev
+```
+
+Call the route twice with the same ID.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/counters/first/7
+curl -X POST http://127.0.0.1:8000/api/counters/first/7
+```
+
+For a new ID, the first response is `{"increment":7,"value":7}` and the second is `{"increment":14,"value":14}`. In automated tests you can use [Laravel's HTTP fake](https://laravel.com/rust/docs/http-client) to check the requests without starting a Worker.
 
 ## Issue WebSocket tickets
 
@@ -178,11 +210,13 @@ use atoms_laravel::callbacks::{CallbackConfig, CallbackError};
 
 ## Configure callback replay protection
 
+For callbacks, enable the Atoms feature for your nonce store. For example, run `cargo add atoms-laravel --features database` to use the starter's PostgreSQL connection.
+
 Set `ATOMS_CALLBACK_NONCE_NAMESPACE` to a stable value shared by every instance of the same application and environment (for example `my-app:production`), and choose a driver with `ATOMS_CALLBACK_NONCE_DRIVER`:
 
 | `ATOMS_CALLBACK_NONCE_DRIVER` | Configuration |
 |---|---|
-| `database` | Enable the `database` feature on `atoms-laravel` plus your framework database driver feature, or enable `database-sqlite`. Run Laravel's `migrate` command to create `atoms_callback_nonces` (the package registers the migration automatically). `ATOMS_CALLBACK_NONCE_DB_CONNECTION` defaults to the application's default connection. Nonces are written through a separate autocommit connection so rolled-back application transactions cannot undo a claim. |
+| `database` | Enable the `database` feature on `atoms-laravel` plus your framework database driver feature, or enable `database-sqlite`. Run `laravel migrate` to create `atoms_callback_nonces` (the package registers the migration automatically). `ATOMS_CALLBACK_NONCE_DB_CONNECTION` defaults to the application's default connection. Nonces are written through a separate autocommit connection so rolled-back application transactions cannot undo a claim. |
 | `redis` | Enable the `redis` feature on `atoms-laravel`. Set `ATOMS_CALLBACK_NONCE_REDIS_CONNECTION` to a named Laravel Redis connection (default `default`). Claims each nonce atomically with `SET NX EX`. |
 | `memory` | Explicit opt-in for single-process tests only. |
 
@@ -193,30 +227,6 @@ Timestamp freshness and retention follow the same rules as the PHP adapters (see
 - `ATOMS_CALLBACK_TIMESTAMP_WINDOW` — default `300` seconds
 - `ATOMS_CALLBACK_NONCE_CLOCK_ALLOWANCE_SECONDS` — default `60` seconds
 - `ATOMS_CALLBACK_NONCE_RETENTION_SECONDS` — optional override; defaults to `2 * window + 1 + clock_allowance` and rejects values below that minimum
-
-## Test and run locally
-
-Because `AtomsServiceProvider` sends outbound requests through Laravel's HTTP client in application scope, Laravel's HTTP fake can capture and assert the exact method, URL, headers, and JSON body without starting a Worker.
-
-To run against a local Worker, start the Worker in one shell (pointing at your PHP Atoms or passing `--rust-bundle` for a [Rust-authored Atom](/guides/rust-atoms/)):
-
-```bash
-# Using the Laravel CLI wrapper (forwards to vendor/bin/atoms or ATOMS_CLI_BIN)
-my-app atoms:dev --env local
-```
-
-`atoms:dev` generates a shared secret in `.env` if needed and writes it to `atoms-worker/.dev.vars`. In a second shell, start your Laravel for Rust application:
-
-```bash
-APP_URL=http://127.0.0.1:8000 my-app serve --host 127.0.0.1 --port 8000
-```
-
-Then call the route:
-
-```bash
-curl -X POST http://127.0.0.1:8000/counters/first/7
-curl -X POST http://127.0.0.1:8000/counters/first/7
-```
 
 ## CLI wrappers and deployment
 
@@ -232,4 +242,5 @@ Each wrapper forwards its arguments to `vendor/bin/atoms` (or the path in `ATOMS
 ## Next
 
 - Write a SQLite-backed Atom in Rust with [Rust Atoms](/guides/rust-atoms/).
+- See the [standalone Rust example](https://github.com/AtomsPHP/atoms/tree/main/rust/example) for a runnable host application and integration tests.
 - Review [Callbacks](/guides/callbacks/) and [Secrets and authentication](/guides/secrets/) before deploying.
