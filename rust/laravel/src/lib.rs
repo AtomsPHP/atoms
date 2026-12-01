@@ -21,6 +21,14 @@ pub struct AtomsConfig {
     pub retry: RetryPolicy,
 }
 
+fn nonblank<T: AsRef<str>>(value: Option<T>) -> Option<T> {
+    value.filter(|s| {
+        s.as_ref()
+            .bytes()
+            .any(|b| !matches!(b, b' ' | b'\t'..=b'\r'))
+    })
+}
+
 pub struct AtomsServiceProvider;
 impl ServiceProvider for AtomsServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
@@ -29,8 +37,8 @@ impl ServiceProvider for AtomsServiceProvider {
                 .get("ATOMS_ENDPOINT")
                 .unwrap_or_else(|| "http://127.0.0.1:8787".into()),
             shared_secret: env.get("ATOMS_SHARED_SECRET").unwrap_or_default(),
-            previous_secret: env.get("ATOMS_SHARED_SECRET_PREVIOUS"),
-            manifest_hash: env.get("ATOMS_MANIFEST_HASH"),
+            previous_secret: nonblank(env.get("ATOMS_SHARED_SECRET_PREVIOUS")),
+            manifest_hash: nonblank(env.get("ATOMS_MANIFEST_HASH")),
             retry: RetryPolicy::default(),
         });
         callbacks::register_defaults(config, env);
@@ -40,12 +48,12 @@ impl ServiceProvider for AtomsServiceProvider {
         app.singleton(|app| async move {
             let settings = app.config().section::<AtomsConfig>();
             let keys = Keys::from_base64(&settings.shared_secret)?;
-            if let Some(previous) = &settings.previous_secret {
+            if let Some(previous) = nonblank(settings.previous_secret.as_deref()) {
                 Keys::from_base64(previous)?;
             }
             let mut client = Client::new(&settings.endpoint, keys, Arc::new(LaravelTransport))?;
             client.retry = settings.retry.clone();
-            client.manifest_hash = settings.manifest_hash.clone();
+            client.manifest_hash = nonblank(settings.manifest_hash.as_ref()).cloned();
             Ok(client)
         });
         let config = app.config().section::<AtomsConfig>();
@@ -82,5 +90,25 @@ impl Transport for LaravelTransport {
                 .map(Duration::from_secs),
             body: response.bytes().to_vec(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blank_optional_environment_settings_are_unset() {
+        for blank in ["", " \t\n\x0b\x0c\r"] {
+            let env = Env::from_iter([
+                ("ATOMS_SHARED_SECRET_PREVIOUS", blank),
+                ("ATOMS_MANIFEST_HASH", blank),
+            ]);
+            let mut config = Config::from_env(&env);
+            AtomsServiceProvider.config(&mut config, &env);
+            let settings = config.section::<AtomsConfig>();
+            assert!(settings.previous_secret.is_none());
+            assert!(settings.manifest_hash.is_none());
+        }
     }
 }

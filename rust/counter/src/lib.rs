@@ -61,7 +61,7 @@ async fn invoke(ctx: Context, event: Value) -> Result<Value> {
         }),
         "failAfterWrite" => {
             ctx.db().execute(ADD, &[json!(1)])?;
-            Err(Error::domain("Failed after commit"))
+            Err(Error::new("counter_write_failed", "Failed after commit"))
         }
         "reserved" => Ok(json!(ctx.db().query("SELECT key FROM __atoms_meta", &[])?)),
         "wideRead" => Ok(json!(ctx.db().query("SELECT ? AS n", &[json!(i64::MAX)])?)),

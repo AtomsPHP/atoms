@@ -115,9 +115,11 @@ final class BundleStager
             }
             $result = $this->runner->run($command, $target->workerDir, [], self::TIMEOUT_SECONDS);
             if (!$result->ok()) {
-                throw new AtomsError(ErrorCode::BundleRejected, ErrorCatalog::format(ErrorCode::BundleRejected, [
-                    'reason' => trim($result->stderr),
-                ]));
+                $diagnostic = trim($result->stderr);
+                if (!str_starts_with($diagnostic, ErrorCode::BundleRejected->value . ':')) {
+                    $diagnostic = ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => $diagnostic]);
+                }
+                throw new AtomsError(ErrorCode::BundleRejected, $diagnostic);
             }
         } finally {
             if (\is_string($temporary) && is_file($temporary)) {

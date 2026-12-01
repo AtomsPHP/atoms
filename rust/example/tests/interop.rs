@@ -218,6 +218,18 @@ async fn handler_calls_rust_counter() {
         assert_eq!(error.remote_class.as_deref(), Some("atoms_guest::Error"));
         assert!(error.message.contains("ATOMS-E063"));
         assert!(!error.retryable);
+        let error = client
+            .call::<Value>("RustCounter", &id, "failAfterWrite", [] as [i64; 0])
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "atom_exception");
+        assert!(!error.retryable);
+        let error = client
+            .call::<Value>("RustCounter", &id, "app", ("timeout", [] as [i64; 0]))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "callback_timeout");
+        assert!(!error.retryable);
         // The debug route inspects the residency without activating a discarded guest.
         let info: Value =
             laravel::http::client::get(format!("{endpoint}/debug/RustCounter/{id}/info"))
@@ -227,12 +239,13 @@ async fn handler_calls_rust_counter() {
                 .json()
                 .unwrap();
         assert_eq!(info["info"]["rust_booted"], true);
+        assert_eq!(info["info"]["callback_calls_this_residency"], 1);
         assert_eq!(
             Counter::new(&client, "RustCounter", &id)
                 .get_value()
                 .await
                 .unwrap(),
-            3
+            4 // A single committed write before failAfterWrite returned its error.
         );
     })
     .await;

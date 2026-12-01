@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -54,9 +54,26 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+fn is_staged_dependency(name: &str) -> bool {
+    let digest = name
+        .strip_prefix("rust-")
+        .and_then(|s| s.strip_suffix(".wasm"))
+        .or_else(|| {
+            name.strip_prefix("rust-php-")?
+                .strip_suffix(".generated.js")
+        });
+    digest.is_some_and(|s| {
+        s.len() == 64
+            && s.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
 fn stage(worker: &Path, artifacts: &[PathBuf], php: Option<PathBuf>) -> Result<()> {
-    let abi = fs::read_to_string(worker.join("release/rust-abi"))
+    let mut abi_file = fs::File::open(worker.join("release/rust-abi"))
         .context("Worker has no Rust guest ABI capability")?;
+    let mut abi = String::new();
+    abi_file.read_to_string(&mut abi)?;
     ensure!(
         abi.trim() == "1",
         "Worker does not support Rust guest ABI 1"
@@ -149,10 +166,25 @@ fn stage(worker: &Path, artifacts: &[PathBuf], php: Option<PathBuf>) -> Result<(
     let entry = format!(
         "// Atoms Worker Rust ABI 1\n{php_header}{imports}export default {{...base, manifest: {{...base.manifest, atoms: {{...base.manifest.atoms, ...{types}}}}}, files: {{...base.files, ...{sql}}}, rustModules: {{{modules}}}}};\n"
     );
-    for (name, bytes) in contents {
-        write_atomic(&src.join(name), &bytes)?;
+    // Standalone packagers share this stable file even outside the CLI's
+    // deployment lock. Hold it until the previous graph has been pruned.
+    abi_file.lock().context("locking Worker for Rust staging")?;
+    for (name, bytes) in &contents {
+        write_atomic(&src.join(name), bytes)?;
     }
-    write_atomic(&src.join("bundle.generated.js"), entry.as_bytes())
+    write_atomic(&src.join("bundle.generated.js"), entry.as_bytes())?;
+    for file in fs::read_dir(&src)? {
+        let file = file?;
+        let name = file.file_name();
+        if let Some(name) = name.to_str()
+            && is_staged_dependency(name)
+            && !contents.contains_key(name)
+            && file.file_type()?.is_file()
+        {
+            fs::remove_file(file.path()).with_context(|| format!("removing superseded {name}"))?;
+        }
+    }
+    Ok(())
 }
 
 fn run(command: Command) -> Result<()> {

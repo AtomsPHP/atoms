@@ -15,6 +15,8 @@ use Atoms\Cli\Release\RuntimeVersion;
 use Atoms\Cli\Tests\Support\FakeProcessRunner;
 use Atoms\Cli\Tests\Support\FakeWrangler;
 use Atoms\Cli\Tests\TestCase;
+use Atoms\Errors\ErrorCatalog;
+use Atoms\Errors\ErrorCode;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class DeployCommandTest extends TestCase
@@ -106,9 +108,10 @@ final class DeployCommandTest extends TestCase
         $tester = new CommandTester($this->deployCommand($wrangler, $runner));
         $options = ['--root' => $root, '--env' => 'production', '--worker-dir' => $dir, '--rust-bundle' => $artifact, '--dry-run' => true];
 
-        $runner->result = new ProcessResult(1, '', 'artifact SHA-256 mismatch');
+        $diagnostic = ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => 'artifact SHA-256 mismatch']);
+        $runner->result = new ProcessResult(1, '', "\n" . $diagnostic . "\n");
         self::assertSame(1, $tester->execute($options));
-        self::assertStringContainsString('ATOMS-E042', $tester->getDisplay());
+        self::assertContains($diagnostic, explode("\n", $tester->getDisplay(true)));
         self::assertSame([], $wrangler->calls);
 
         $runner->result = new ProcessResult(0, '', '');
@@ -153,7 +156,10 @@ final class DeployCommandTest extends TestCase
             '--bundle' => $phpBundle, '--manifest' => $manifest, '--rust-bundle' => [$one, $two], '--dry-run' => true,
         ]);
         self::assertSame(1, $status);
-        self::assertStringContainsString('incompatible second guest', $tester->getDisplay());
+        self::assertContains(
+            ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => 'incompatible second guest']),
+            explode("\n", $tester->getDisplay(true)),
+        );
         self::assertSame([], $wrangler->calls);
         self::assertSame($previous, file_get_contents($entry));
         self::assertIsString($temporary);

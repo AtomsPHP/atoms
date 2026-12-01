@@ -32,6 +32,21 @@
  *   | 'int64_range'
  *   | 'int64_precision'
  *   | 'unsupported_value'
+ *   | 'callback_not_configured'
+ *   | 'callback_unsigned'
+ *   | 'callback_body_invalid'
+ *   | 'callback_too_large'
+ *   | 'callback_timeout'
+ *   | 'callback_transport'
+ *   | 'dispatch_limit'
+ *   | 'ATOMS-E117'
+ *   | 'ATOMS-E118'
+ *   | 'ATOMS-E119'
+ *   | 'ATOMS-E120'
+ *   | 'ATOMS-E121'
+ *   | 'ATOMS-E122'
+ *   | 'ATOMS-E123'
+ *   | 'ATOMS-E124'
  *   | 'tx_state'
  *   | 'bad_host_message'
  *   | 'turn_deadline_exceeded'
@@ -45,28 +60,11 @@
  * )} AtomsErrorCode
  */
 
-/** @type {Record<string, {status: number, retryable: boolean}>} */
-const CODE_TABLE = {
+// Error codes a Rust guest can return from a method or propagate from a host operation.
+const GUEST_ERRORS = {
 	invalid_request: { status: 400, retryable: false },
-	unauthenticated: { status: 401, retryable: false },
-	// The Worker's own configuration is unusable: ATOMS_SHARED_SECRET is absent
-	// or does not decode to exactly 32 bytes of base64 (or the optional
-	// ATOMS_SHARED_SECRET_PREVIOUS overlap is set and malformed). Every route
-	// except GET /healthz refuses with this code, so a misconfigured Worker is
-	// loudly broken rather than silently open. 500 because the fault is the
-	// deployment's, not the caller's, and not retryable because re-sending the
-	// same request cannot fix a secret — the message names the variable and the
-	// rule, and the operator-facing catalog entry is ATOMS-E105.
-	misconfigured: { status: 500, retryable: false },
-	not_found: { status: 404, retryable: false },
-	method_not_allowed: { status: 405, retryable: false },
-	unknown_atom_type: { status: 404, retryable: false },
-	atom_not_found: { status: 404, retryable: false },
 	method_not_found: { status: 404, retryable: false },
 	atom_exception: { status: 500, retryable: false },
-	identity_conflict: { status: 409, retryable: false },
-	payload_too_large: { status: 413, retryable: false },
-	not_supported: { status: 501, retryable: false },
 	sql_error: { status: 500, retryable: false },
 	// A result set hit ATOMS_SQL_MAX_ROWS or ATOMS_SQL_MAX_RESULT_BYTES.
 	// Deliberately distinct from sql_error: "your query was
@@ -93,13 +91,47 @@ const CODE_TABLE = {
 	// or the cap needs raising — so both are non-retryable.
 	ws_conn_gone: { status: 500, retryable: false },
 	ws_fanout_limit: { status: 500, retryable: false },
-	// Timer refusals (§Timers). Both are raised on the sync door and become
-	// ATOMS-E085/E086 in the guest, so neither should ever reach an HTTP
-	// envelope — they are tabulated anyway so that if one ever escapes through
-	// `normalizeError()` it maps to a truthful status instead of being silently
-	// reclassified as a retryable `internal`. A bad timer name is not retryable.
+	// PHP translates timer refusals to ATOMS-E085/E086. A Rust guest can
+	// propagate the bridge code directly.
 	timer_invalid_name: { status: 500, retryable: false },
 	timer_limit: { status: 500, retryable: false },
+	callback_not_configured: { status: 500, retryable: false },
+	callback_unsigned: { status: 500, retryable: false },
+	callback_body_invalid: { status: 500, retryable: false },
+	callback_too_large: { status: 500, retryable: false },
+	callback_timeout: { status: 500, retryable: false },
+	callback_transport: { status: 500, retryable: false },
+	dispatch_limit: { status: 500, retryable: false },
+	'ATOMS-E117': { status: 500, retryable: false },
+	'ATOMS-E118': { status: 500, retryable: false },
+	'ATOMS-E119': { status: 500, retryable: false },
+	'ATOMS-E120': { status: 500, retryable: false },
+	'ATOMS-E121': { status: 500, retryable: false },
+	'ATOMS-E122': { status: 500, retryable: false },
+	'ATOMS-E123': { status: 500, retryable: false },
+	'ATOMS-E124': { status: 500, retryable: false },
+};
+
+/** @type {Record<string, {status: number, retryable: boolean}>} */
+const CODE_TABLE = {
+	...GUEST_ERRORS,
+	unauthenticated: { status: 401, retryable: false },
+	// The Worker's own configuration is unusable: ATOMS_SHARED_SECRET is absent
+	// or does not decode to exactly 32 bytes of base64 (or the optional
+	// ATOMS_SHARED_SECRET_PREVIOUS overlap is set and malformed). Every route
+	// except GET /healthz refuses with this code, so a misconfigured Worker is
+	// loudly broken rather than silently open. 500 because the fault is the
+	// deployment's, not the caller's, and not retryable because re-sending the
+	// same request cannot fix a secret — the message names the variable and the
+	// rule, and the operator-facing catalog entry is ATOMS-E105.
+	misconfigured: { status: 500, retryable: false },
+	not_found: { status: 404, retryable: false },
+	method_not_allowed: { status: 405, retryable: false },
+	unknown_atom_type: { status: 404, retryable: false },
+	atom_not_found: { status: 404, retryable: false },
+	identity_conflict: { status: 409, retryable: false },
+	payload_too_large: { status: 413, retryable: false },
+	not_supported: { status: 501, retryable: false },
 	// Connection-ticket refusals (spec §Routing and auth). Both are
 	// credential failures on the /ws upgrade, so 401 like `unauthenticated` —
 	// but distinct slugs for logs, server-side probes and non-browser
@@ -115,6 +147,11 @@ const CODE_TABLE = {
 	turn_deadline_exceeded: { status: 504, retryable: true },
 	internal: { status: 500, retryable: true },
 };
+
+/** @param {string} code */
+export function isGuestErrorCode(code) {
+	return Object.hasOwn(GUEST_ERRORS, code);
+}
 
 export class AtomsError extends Error {
 	/**
@@ -139,7 +176,7 @@ export class AtomsError extends Error {
  * @returns {number}
  */
 export function statusFor(code) {
-	return (CODE_TABLE[code] ?? CODE_TABLE.internal).status;
+	return (Object.hasOwn(CODE_TABLE, code) ? CODE_TABLE[code] : CODE_TABLE.internal).status;
 }
 
 /**
@@ -149,7 +186,7 @@ export function statusFor(code) {
  * @returns {boolean}
  */
 export function retryableFor(code) {
-	return (CODE_TABLE[code] ?? CODE_TABLE.internal).retryable;
+	return (Object.hasOwn(CODE_TABLE, code) ? CODE_TABLE[code] : CODE_TABLE.internal).retryable;
 }
 
 /**

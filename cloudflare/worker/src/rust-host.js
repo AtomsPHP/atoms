@@ -1,6 +1,6 @@
-import { AtomsError } from './errors.js';
+import { AtomsError, isGuestErrorCode } from './errors.js';
 import { errorReply } from './bridge.js';
-import { decodeInt64Deep } from './int64.js';
+import { decodeInt64Deep, isTaggedInt64 } from './int64.js';
 import { serviceHttp } from './http.js';
 
 const encoder = new TextEncoder();
@@ -16,13 +16,11 @@ function matches(type, value) {
 	switch (type) {
 		case 'null': return value === null;
 		case 'bool': return typeof value === 'boolean';
-		case 'int': return Number.isSafeInteger(value) ||
-			(value !== null && typeof value === 'object' && typeof decodeInt64Deep(value) === 'bigint');
+		case 'int': return Number.isSafeInteger(value) || isTaggedInt64(value);
 		case 'float': return typeof value === 'number' && Number.isFinite(value);
 		case 'string': return typeof value === 'string';
 		case 'list': return Array.isArray(value);
-		case 'map': return value !== null && typeof value === 'object' && !Array.isArray(value) &&
-			typeof decodeInt64Deep(value) !== 'bigint';
+		case 'map': return value !== null && typeof value === 'object' && !Array.isArray(value) && !isTaggedInt64(value);
 		case 'json': return true;
 		default: return false;
 	}
@@ -139,8 +137,8 @@ export class RustHost {
 			result = BigInt.asUintN(64, this.exports[name](ptr, len));
 		} finally {
 			this.inTurn = false;
-			this.exports.atoms_free(ptr, len);
 		}
+		this.exports.atoms_free(ptr, len);
 		const out = Number(result >> 32n);
 		const size = Number(result & 0xffff_ffffn);
 		const text = decoder.decode(this.view(out, size));
@@ -179,8 +177,23 @@ export class RustHost {
 			if (!live() || typeof raw !== 'string') throw new AtomsError('internal', 'Discarded Rust turn');
 			step = this.step('turn_poll', raw);
 		}
-		if (step.ok === false && typeof step.error?.code === 'string' && typeof step.error.message === 'string') return step;
-		if (step.ok !== true || !Object.hasOwn(step, 'result') || (signature && !matches(signature.result, step.result))) {
+		if (step.ok === false && typeof step.error?.code === 'string' && typeof step.error.message === 'string') {
+			const { code, message } = step.error;
+			// Only the host can establish that this turn actually ran out of time.
+			if (isGuestErrorCode(code) || (code === 'turn_deadline_exceeded' && this.owner.turnBudget?.exhausted)) {
+				return step;
+			}
+			return { ok: false, error: { code: 'atom_exception', message, class: 'atoms_guest::Error' } };
+		}
+		if (step.ok !== true || !Object.hasOwn(step, 'result')) {
+			throw new AtomsError('internal', 'Malformed Rust Atom result');
+		}
+		try {
+			decodeInt64Deep(step.result);
+		} catch (cause) {
+			throw new AtomsError('internal', 'Malformed int64 in Rust Atom result', { cause });
+		}
+		if (signature && !matches(signature.result, step.result)) {
 			throw new AtomsError('internal', 'Malformed Rust Atom result');
 		}
 		return step;

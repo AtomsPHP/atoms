@@ -97,9 +97,14 @@ HTTP operation outside the Wasm stack, checks the residency generation, then
 calls `turn_poll` with the bridge reply. One turn owns one Future and at most
 one pending operation. The shared turn mutex, deadline, dispatch collector
 and host limits apply. A Rust domain error returns `atom_exception` with the
-stable class `atoms_guest::Error` and keeps the instance warm. A trap discards
-the instance. Its open transaction rolls back. Previously committed writes
-survive both outcomes.
+stable class `atoms_guest::Error` and keeps the instance warm. When a guest
+propagates a callback, dispatch or outbound HTTP failure from the host, the
+response retains the operation's error code with `retryable: false`.
+Unrecognized guest codes map to `atom_exception`.
+Only a host-confirmed deadline can produce `turn_deadline_exceeded`. A malformed
+int64 tag anywhere in a guest result is an `internal` error. A trap discards the
+instance. Its open transaction rolls back. Previously committed writes survive
+both outcomes.
 
 Capabilities are `sql`, `config`, `app`, `jobs`, `http`, `timers`, `websocket`
 and `broadcast`. The sync door accepts only the operations authorized by

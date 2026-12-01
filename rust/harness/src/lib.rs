@@ -71,7 +71,7 @@ impl Harness {
                     ValueRef::Null => Value::Null,
                     ValueRef::Integer(n) if n.unsigned_abs() >= (1 << 53) => {
                         return Err(Error::new(
-                            "integer_precision_lost",
+                            "int64_precision",
                             "Read a wide SQLite integer as text",
                         ));
                     }
@@ -173,6 +173,14 @@ mod tests {
         future::Future,
         task::{Context as Task, Poll, Waker},
     };
+
+    #[test]
+    fn wide_sqlite_integer_reads_return_the_worker_error_code() {
+        let harness = Harness::new(&[], |_| panic!("unexpected I/O")).unwrap();
+        let ctx = harness.context("RustCounter", "one");
+        let error = ctx.db().query("SELECT 9007199254740992", &[]).unwrap_err();
+        assert_eq!(error.code, "int64_precision");
+    }
 
     #[test]
     fn callback_failures_report_the_catalog_code_and_a_bounded_body_excerpt() {

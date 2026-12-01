@@ -28,9 +28,74 @@ enum Backend {
     Invalid,
     TestMemory(Mutex<HashMap<String, i64>>),
     #[cfg(feature = "database")]
-    Database(laravel::db::AnyConnection),
+    Database {
+        db: laravel::db::AnyConnection,
+        persistent: tokio::sync::OnceCell<bool>,
+    },
     #[cfg(feature = "redis")]
     Redis(String),
+}
+
+#[cfg(feature = "database")]
+fn database_backend(db: laravel::db::AnyConnection) -> Backend {
+    use laravel::config::database::{Host, Source};
+    use percent_encoding::percent_decode_str;
+
+    fn temporary_url(url: &str) -> bool {
+        let database = url.strip_prefix("sqlite:").unwrap_or(url);
+        let database = database.strip_prefix("//").unwrap_or(database);
+        let (path, query) = database.split_once('?').unwrap_or((database, ""));
+        let path = percent_decode_str(path).decode_utf8_lossy();
+        let path = path.strip_prefix("file:").unwrap_or(&path);
+        path.trim_ascii().is_empty()
+            || path == ":memory:"
+            || query
+                .split('&')
+                .filter_map(|pair| pair.split_once('='))
+                .any(|(key, value)| {
+                    percent_decode_str(key).decode_utf8_lossy() == "mode"
+                        && percent_decode_str(value).decode_utf8_lossy() == "memory"
+                })
+    }
+
+    let config = db.configuration();
+    let persistent = if db.driver() != laravel::db::Driver::Sqlite {
+        Some(true)
+    } else if let Some(writer) = &config.write
+        && !writer.hosts.is_empty()
+    {
+        Some(
+            !writer
+                .hosts
+                .iter()
+                .any(|host| matches!(host, Host::Url(url) if temporary_url(url))),
+        )
+    } else if let Source::Url(url) = &config.source {
+        Some(!temporary_url(url))
+    } else {
+        #[cfg(feature = "database-sqlite")]
+        if let Source::Sqlite(options) = &config.source
+            && options
+                .get_filename()
+                .to_string_lossy()
+                .trim_ascii()
+                .is_empty()
+        {
+            // Laravel would resolve an empty SQLite filename to its base directory.
+            return Backend::Invalid;
+        }
+        // Native options can come from a driver enabled only by the application.
+        // Inspect the private writer when the first authenticated claim uses it.
+        None
+    };
+    if persistent == Some(false) {
+        Backend::Invalid
+    } else {
+        Backend::Database {
+            db,
+            persistent: tokio::sync::OnceCell::new_with(persistent),
+        }
+    }
 }
 
 impl Store {
@@ -53,7 +118,7 @@ impl Store {
                 };
                 manager
                     .connection(name)
-                    .map_or(Backend::Invalid, Backend::Database)
+                    .map_or(Backend::Invalid, database_backend)
             }
             #[cfg(feature = "redis")]
             NonceDriver::Redis { connection } => Backend::Redis(connection.clone()),
@@ -104,8 +169,22 @@ impl Store {
                 Ok(true)
             }
             #[cfg(feature = "database")]
-            Backend::Database(db) => {
+            Backend::Database { db, persistent } => {
                 use laravel::db::Driver;
+                let persistent = persistent
+                    .get_or_try_init(|| async {
+                        db.query("SELECT file FROM pragma_database_list WHERE name = 'main'")
+                            .use_write_connection()
+                            .scalar::<String>()
+                            .await
+                            .map_err(|_| "ATOMS-E112")?
+                            .map(|file| !file.is_empty())
+                            .ok_or("ATOMS-E112")
+                    })
+                    .await?;
+                if !persistent {
+                    return Err("ATOMS-E111");
+                }
                 let delete = match db.driver() {
                     Driver::Postgres => "DELETE FROM atoms_callback_nonces WHERE expires_at < $1",
                     _ => "DELETE FROM atoms_callback_nonces WHERE expires_at < ?",
@@ -146,5 +225,25 @@ impl Store {
                 }
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "database-sqlite"))]
+mod tests {
+    use super::*;
+    use laravel::{
+        config::database::ConnectionConfig,
+        db::{DatabaseManager, sqlx::sqlite::SqliteConnectOptions},
+    };
+
+    #[test]
+    fn blank_native_sqlite_filename_is_invalid_before_laravel_resolves_it() {
+        let manager = DatabaseManager::new(&Default::default(), "/app");
+        let db = manager
+            .connect(ConnectionConfig::sqlite(
+                SqliteConnectOptions::new().filename(""),
+            ))
+            .unwrap();
+        assert!(matches!(database_backend(db), Backend::Invalid));
     }
 }

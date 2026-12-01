@@ -89,6 +89,27 @@ async fn configured_raw_route_rotation_replay_and_body_limit() {
 }
 
 #[tokio::test]
+async fn blank_optional_settings_in_application_config_allow_signed_calls() {
+    use atoms_laravel::{AtomsConfig, Client};
+    for blank in ["", " \t\n\x0b\x0c\r"] {
+        let app = application(VECTOR, PREVIOUS, NonceDriver::TestMemory, move |config| {
+            let settings = config.section_mut::<AtomsConfig>();
+            settings.previous_secret = Some(blank.into());
+            settings.manifest_hash = Some(blank.into());
+        });
+        assert!(app.resolve::<Client>().await.manifest_hash.is_none());
+        Signed::method(VECTOR, "current")
+            .post(&app)
+            .await
+            .assert_ok();
+        Signed::method(PREVIOUS, "previous")
+            .post(&app)
+            .await
+            .assert_status(401);
+    }
+}
+
+#[tokio::test]
 async fn queue_delivery_and_failure_use_the_request_application() {
     let app = application(VECTOR, PREVIOUS, NonceDriver::TestMemory, |_| {});
     let body =
@@ -128,15 +149,72 @@ async fn storage_settings_are_checked_after_authentication() {
 
 #[cfg(feature = "database-sqlite")]
 #[tokio::test]
-async fn independent_apps_claim_once_and_user_rollback_cannot_restore_nonce() {
-    use laravel::{config::database::ConnectionConfig, db, testing::MakesConsoleRequests};
-    let directory = tempfile::tempdir().unwrap();
-    let url = format!(
-        "sqlite://{}?mode=rwc",
-        directory.path().join("nonces.sqlite").display()
+async fn signed_callbacks_reject_temporary_sqlite_nonce_databases() {
+    use laravel::{
+        config::database::{ConnectionConfig, Endpoint},
+        db::sqlx::sqlite::SqliteConnectOptions,
+    };
+    let migrated_memory = ConnectionConfig::sqlite(
+        SqliteConnectOptions::new().filename("nonces").in_memory(true).shared_cache(true),
+    ).initialize(
+        "CREATE TABLE IF NOT EXISTS atoms_callback_nonces (nonce_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)",
     );
-    let app = || {
-        let url = url.clone();
+    for (name, connection) in [
+        ("", ConnectionConfig::new("sqlite::memory:")),
+        (
+            "nonces",
+            ConnectionConfig::new("sqlite://file:nonces?cache=shared&mode=memory"),
+        ),
+        ("nonces", ConnectionConfig::new("sqlite://?mode=rwc")),
+        ("nonces", ConnectionConfig::new("sqlite://%3Amemory%3A")),
+        (
+            "nonces",
+            ConnectionConfig::new("sqlite://nonces?m%6fde=%6demory"),
+        ),
+        (
+            "nonces",
+            ConnectionConfig::new("sqlite://unused.sqlite").write(Endpoint::new("sqlite::memory:")),
+        ),
+        ("nonces", migrated_memory),
+    ] {
+        let app = application(
+            VECTOR,
+            PREVIOUS,
+            NonceDriver::Database {
+                connection: name.into(),
+            },
+            move |config| {
+                if name.is_empty() {
+                    config.database.default = "nonces".into();
+                } else {
+                    let default = config.database.default.clone();
+                    config
+                        .database
+                        .add_connection(default, ConnectionConfig::new("sqlite://unused.sqlite"));
+                }
+                config.database.add_connection("nonces", connection);
+            },
+        );
+        let response = Signed::method(VECTOR, "nonpersistent").post(&app).await;
+        response.assert_status(503);
+        assert_eq!(
+            serde_json::from_str::<Value>(&response.text()).unwrap()["error"]["code"],
+            "ATOMS-E111"
+        );
+    }
+}
+
+#[cfg(feature = "database-sqlite")]
+#[tokio::test]
+async fn independent_apps_claim_once_and_user_rollback_cannot_restore_nonce() {
+    use laravel::{
+        config::database::ConnectionConfig,
+        db::{self, sqlx::sqlite::SqliteConnectOptions},
+        testing::MakesConsoleRequests,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("nonces.sqlite");
+    let app = |connection| {
         application(
             VECTOR,
             PREVIOUS,
@@ -148,12 +226,17 @@ async fn independent_apps_claim_once_and_user_rollback_cannot_restore_nonce() {
                 config
                     .database
                     .connections
-                    .insert("test".into(), ConnectionConfig::new(url));
+                    .insert("test".into(), connection);
             },
         )
     };
-    let first = app();
-    let second = app();
+    let first = app(ConnectionConfig::new(format!(
+        "sqlite://{}?mode=rwc",
+        path.display()
+    )));
+    let second = app(ConnectionConfig::sqlite(
+        SqliteConnectOptions::new().filename(path),
+    ));
     let signed = Signed::method(VECTOR, "simultaneous");
     let unavailable = signed.post(&first).await;
     unavailable.assert_status(503);

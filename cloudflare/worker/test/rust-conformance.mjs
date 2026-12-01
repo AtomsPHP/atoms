@@ -92,7 +92,9 @@ try {
 	assert.equal(await call('first','getValue'), 48);
 	await assert.rejects(call('first','rollback'), {code:'atom_exception', class:'atoms_guest::Error'});
 	assert.equal(await call('first','getValue'), 48);
-	await failed(call('first','failAfterWrite'), 'atom_exception');
+	await assert.rejects(call('first','failAfterWrite'), {
+		code: 'atom_exception', class: 'atoms_guest::Error', message: 'Failed after commit', retryable: false,
+	});
 	assert.equal(await call('first','getValue'), 49);
 	assert.equal((await info('first')).activations_this_residency, 1);
 	await failed(call('first','trap'), 'internal');
@@ -107,7 +109,7 @@ try {
 	assert.equal(await call('first','config',['color']),'blue');
 	const wide = {$atoms_int64:'9223372036854775807'};
 	assert.deepEqual(await call('first','app',['echo',[wide]]), {n:wide});
-	await failed(call('first','app',['timeout',[]]), 'callback_timeout');
+	await assert.rejects(call('first','app',['timeout',[]]), { code: 'callback_timeout', retryable: false });
 	await assert.rejects(call('first','app',['unavailable',[]]), error =>
 		error.code === 'atom_exception' && /ATOMS-E083.*HTTP 503.*ATOMS-E112/.test(error.message));
 	await assert.rejects(call('first','app',['missingResult',[]]), error =>
@@ -120,7 +122,7 @@ try {
 	const response = await call('first','http',['https://example.org/http']);
 	assert.equal(response.status,200);
 	assert.equal(Buffer.from(response.body).toString(),'loopback response');
-	await failed(call('first','http',['https://example.org/large']), 'ATOMS-E121');
+	await assert.rejects(call('first','http',['https://example.org/large']), { code: 'ATOMS-E121', retryable: false });
 
 	const ticket = id => {
 		const payload = Buffer.from(JSON.stringify({t:type,i:id,exp:Date.now()+120000,jti:randomBytes(16).toString('hex'),claims:{}})).toString('base64url');

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, hkdfSync, randomBytes } from 'node:crypto';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -186,9 +186,22 @@ try {
     await active.stop();
     active = undefined;
 
+    const src = join(staged, 'src');
+    const phpBase = readdirSync(src).find(name => /^rust-php-[a-f0-9]{64}\.generated\.js$/.test(name));
+    const v1Module = join(src, 'rust-' + createHash('sha256').update(readFileSync(wasm)).digest('hex') + '.wasm');
+    assert.ok(phpBase);
+    const mixedEntry = readFileSync(output);
+    reject(['stage', v2, '--worker', staged], /SHA-256 mismatch/);
+    assert.deepEqual(readFileSync(output), mixedEntry);
+    assert.ok(existsSync(join(src, phpBase)) && existsSync(v1Module), 'failed stage preserves live imports');
+    const userModule = join(src, 'rust-custom.wasm');
+    cpSync(wasm, userModule);
+
     writeFileSync(join(temp, '.env'), '', { mode: 0o600 });
     await runExample();
     await start(v1);
+    assert.ok(!existsSync(join(src, phpBase)), 'Rust-only stage prunes the previous PHP module');
+    assert.ok(existsSync(v1Module), 'unchanged Wasm stays available');
     assert.equal((await call('increment', [7])).result, 7);
 
     // Compile the next version explicitly, outside the packager. A separate
@@ -210,6 +223,8 @@ try {
         { cwd: upgrade, env: { ...env, CARGO_TARGET_DIR: nextTarget }, stdio: 'inherit' });
     pack(next, nextWasm, v2);
     await start(v2);
+    assert.ok(!existsSync(v1Module), 'replacement Wasm supersedes the previous module');
+    assert.deepEqual(readFileSync(userModule), readFileSync(wasm), 'preserves user-named modules');
     assert.ok((await call('getValue')).error, 'a failing migration refuses activation');
     writeFileSync(migrationFile, expand);
     pack(next, nextWasm, v2);

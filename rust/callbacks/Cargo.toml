@@ -11,7 +11,7 @@ description = "Signed Atoms callbacks, nonce storage and typed jobs for Laravel 
 exclude = ["/examples/", "/tests/"]
 
 [features]
-database = ["laravel/database"]
+database = ["laravel/database", "dep:percent-encoding", "dep:tokio"]
 database-sqlite = ["database", "laravel/database-sqlite"]
 redis = ["laravel/redis"]
 
@@ -20,9 +20,11 @@ atoms-client.workspace = true
 base64 = "0.22"
 hmac = "0.12"
 laravel.workspace = true
+percent-encoding = { version = "2", optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 sha2 = "0.10"
+tokio = { version = "1", features = ["sync"], optional = true }
 tracing = "0.1"
 
 [dev-dependencies]

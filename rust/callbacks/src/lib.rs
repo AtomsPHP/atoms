@@ -134,6 +134,8 @@ pub fn register_defaults(config: &mut Config, env: &Env) {
 }
 
 pub fn register(app: &mut Registrar, current_root: String, previous_root: Option<String>) {
+    let previous_root =
+        previous_root.filter(|root| root.bytes().any(|b| !matches!(b, b' ' | b'\t'..=b'\r')));
     let config = app.config().section::<CallbackConfig>().clone();
     let path = config.path.clone();
     let limit = config.max_body_bytes;
