@@ -15,6 +15,8 @@ use Atoms\Client\Exception\TurnDeadlineExceeded;
 use Atoms\Client\Internal\ErrorFrame;
 use Atoms\Client\Manifest\Manifest;
 use Atoms\Client\Manifest\ManifestLoader;
+use Atoms\Errors\ErrorCatalog;
+use Atoms\Errors\ErrorCode;
 use Atoms\Serialization\Serializer;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Client\NetworkExceptionInterface;
@@ -280,6 +282,62 @@ final class AtomsClient
         }
 
         return $decoded['destroyed'];
+    }
+
+    /**
+     * Revoke one browser grant. Include the initial ticket expiry to cover unspent tickets.
+     * Returns true when this request revoked access, false if no live grant was found.
+     * Repeating this operation is safe, including after a lost response.
+     *
+     * @param class-string|string $type
+     */
+    public function revokeGrant(
+        string $type,
+        string $id,
+        #[\SensitiveParameter] string $grantId,
+        ?int $admitExpiresAt = null,
+    ): bool {
+        $wireType = self::wireType($type);
+        if (preg_match('/\A[0-9a-f]{32}\z/', $grantId) !== 1) {
+            throw new \InvalidArgumentException(ErrorCatalog::format(ErrorCode::InvalidWebSocketGrantId, [
+                'type' => $wireType,
+                'id' => $id,
+            ]));
+        }
+
+        $uri = sprintf(
+            '%s/atoms/%s/%s/grants?grantId=%s',
+            $this->config->baseUrl(),
+            rawurlencode($wireType),
+            rawurlencode($id),
+            $grantId,
+        );
+        if ($admitExpiresAt !== null) {
+            $uri .= '&admitExpiresAt=' . $admitExpiresAt;
+        }
+
+        try {
+            [$status, $body] = $this->executeWithStatus(
+                $this->baseRequest('DELETE', $uri),
+                ['type' => $wireType, 'id' => $id, 'method' => ''],
+                allowRetry: true,
+            );
+        } catch (PlatformUnavailable|AtomsRequestFailed $e) {
+            if ($e->platformCode !== 'transport') {
+                throw $e;
+            }
+            // PSR-18 exceptions can retain the full URI (grant) and request headers (bearer).
+            $message = 'Transport failure while revoking the WebSocket grant.';
+            if ($e instanceof PlatformUnavailable) {
+                throw new PlatformUnavailable($message, 'transport', $e->httpStatus, retryable: $e->retryable);
+            }
+            throw new AtomsRequestFailed($message, 'transport', $e->retryable, $e->httpStatus);
+        }
+        if (!is_bool($body['revoked'] ?? null)) {
+            throw new AtomsRequestFailed('Expected a boolean "revoked" field.', 'invalid_response', false, $status);
+        }
+
+        return $body['revoked'];
     }
 
     /**

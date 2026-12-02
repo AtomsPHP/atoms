@@ -694,6 +694,52 @@ final class AtomsClientTest extends TestCase
         self::assertSame('https://atoms.example.workers.dev/atoms/GameRoom/room-missing', (string) $second->getUri());
     }
 
+    public function testRevokeGrantUsesServerBearerAndCarriesTheInitialTicketExpiry(): void
+    {
+        $client = $this->client();
+        $grant = '000102030405060708090a0b0c0d0e0f';
+        $this->http->queueJson(200, ['revoked' => true])->queueJson(200, ['revoked' => false]);
+
+        self::assertTrue($client->revokeGrant(GameRoom::class, 'room 1', $grant, 1755200060000));
+        self::assertFalse($client->revokeGrant(GameRoom::class, 'room 1', $grant));
+
+        $uri = 'https://atoms.example.workers.dev/atoms/GameRoom/room%201/grants?grantId=' . $grant;
+        self::assertSame($uri . '&admitExpiresAt=1755200060000', (string) $this->http->requests[0]->getUri());
+        self::assertSame($uri, (string) $this->http->requests[1]->getUri());
+        self::assertSame('DELETE', $this->http->requests[0]->getMethod());
+        self::assertSame(self::BEARER, $this->http->requests[0]->getHeaderLine('Authorization'));
+    }
+
+    public function testInvalidGrantIdReportsTheRevocationFixBeforeSending(): void
+    {
+        $client = $this->client();
+        $invalid = 'incorrect-grant-value';
+        try {
+            $client->revokeGrant(GameRoom::class, 'room', $invalid);
+            self::fail('expected an invalid grant ID');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('ATOMS-E069: Cannot revoke the WebSocket grant for GameRoom/room', $e->getMessage());
+            self::assertStringContainsString('Fix: Pass the 32-character lowercase hexadecimal grant ID', $e->getMessage());
+            self::assertStringNotContainsString($invalid, $e->getMessage());
+        }
+        self::assertCount(0, $this->http->requests);
+    }
+
+    public function testRevocationTransportFailureOmitsGrantAndUnderlyingRequest(): void
+    {
+        $grant = '000102030405060708090a0b0c0d0e0f';
+        $client = $this->client();
+        $this->http->queueThrowable(new class('Unable to read /grants?grantId=' . $grant) extends \RuntimeException implements \Psr\Http\Client\ClientExceptionInterface {});
+        try {
+            $client->revokeGrant('Room', 'x', $grant);
+            self::fail('expected a transport error');
+        } catch (AtomsRequestFailed $e) {
+            self::assertSame('transport', $e->platformCode);
+            self::assertStringNotContainsString($grant, $e->getMessage());
+            self::assertNull($e->getPrevious());
+        }
+    }
+
     public function testDestroySendsManifestHashHeaderWhenLoaded(): void
     {
         $path = sys_get_temp_dir() . '/atoms-destroy-manifest-' . uniqid() . '.json';

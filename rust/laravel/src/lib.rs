@@ -2,7 +2,7 @@
 pub mod commands;
 use async_trait::async_trait;
 pub use atoms_callbacks as callbacks;
-pub use atoms_client::{Client, Error, Keys, RetryPolicy};
+pub use atoms_client::{Client, Error, Keys, ResumableTicket, ResumeCookie, RetryPolicy};
 use atoms_client::{Request, Response, Transport, TransportError};
 use laravel::{
     config::{Config, Env},

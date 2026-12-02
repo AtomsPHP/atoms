@@ -330,6 +330,14 @@
             "phase": "runtime"
         },
         {
+            "code": "ATOMS-E069",
+            "title": "Invalid WebSocket grant ID",
+            "message": "Cannot revoke the WebSocket grant for {type}/{id} because the grant ID is invalid.",
+            "fix": "Pass the 32-character lowercase hexadecimal grant ID returned when the resumable ticket was issued.",
+            "severity": "error",
+            "phase": "runtime"
+        },
+        {
             "code": "ATOMS-E070",
             "title": "atoms.json missing or invalid",
             "message": "atoms.json at the repository root is missing, invalid, or does not apply cleanly: {reason}.",

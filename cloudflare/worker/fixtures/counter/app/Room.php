@@ -68,6 +68,18 @@ final class Room extends Atom
             ['connect', $conn->id(), (string) json_encode($params, JSON_UNESCAPED_SLASHES)]
         );
 
+        if (($params['admission'] ?? '') === 'throw') {
+            throw new \RuntimeException('Admission denied');
+        }
+        if (($params['admission'] ?? '') === 'close') {
+            $conn->close(1008, 'Admission denied');
+            return;
+        }
+        if (($params['probe'] ?? '') === 'resume') {
+            $conn->sendJson(['conn' => $conn->id(), 'params' => $params, 'state' => $this->countEvents('message')]);
+            return;
+        }
+
         $this->live[$conn->id()] = $conn;
 
         $conn->send((string) json_encode(
@@ -176,6 +188,11 @@ final class Room extends Atom
                 $text = substr($rest, $sep + 1);
                 $this->broadcast($channel, ['text' => $text]);
             }
+            return;
+        }
+
+        if ($payload === 'kick') {
+            $conn->close(1008, 'Access revoked');
             return;
         }
 

@@ -18,6 +18,7 @@
  * helpers turn into exceptions.
  */
 import { LOG_LEVELS, META_TABLE, META_KEYS, RESERVED_TABLE_PREFIX, TIMERS_TABLE } from './config.js';
+import { GRANTS_TABLE, WS_EPOCH_TABLE } from './ws-grants.js';
 import { AtomsError, normalizeError } from './errors.js';
 import {
 	decodeInt64Deep,
@@ -161,7 +162,7 @@ export class Bridge {
 		const hasMetaTable = tables.includes(META_TABLE);
 		const hasTimersTable = tables.includes(TIMERS_TABLE);
 		const customerObjects = objects.filter(
-			(o) => !(o.type === 'table' && (o.name === META_TABLE || o.name === TIMERS_TABLE))
+			(o) => !(o.type === 'table' && (o.name === META_TABLE || o.name === TIMERS_TABLE || o.name === GRANTS_TABLE || o.name === WS_EPOCH_TABLE))
 		);
 		const userTables = customerObjects.filter((o) => o.type === 'table').map((o) => o.name);
 
@@ -756,6 +757,7 @@ export class TransactionMachine {
 			});
 		} catch (e) {
 			this.open = false;
+			this.host.flushTransactionKicks?.();
 			if (e === this.SENTINEL && rollbackParked) {
 				// Cloudflare discarded the write set; drop any buffered dispatch()
 				// bodies and tell the guest.
@@ -773,6 +775,7 @@ export class TransactionMachine {
 				: new AtomsError('internal', `transactionSync failed: ${String(e)}`, { cause: e });
 		}
 		this.open = false;
+		this.host.flushTransactionKicks?.();
 		if (!commitParked) {
 			throw new AtomsError('internal', 'transaction committed without a parked tx.commit');
 		}

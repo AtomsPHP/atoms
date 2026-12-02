@@ -58,6 +58,7 @@ enum ErrorCode: string
     case NoMethodsClassForCallback = 'ATOMS-E066';
     case WsTicketAcquisitionFailed = 'ATOMS-E067';
     case WsTicketClaimsInvalid = 'ATOMS-E068';
+    case InvalidWebSocketGrantId = 'ATOMS-E069';
     case AtomsJsonInvalid = 'ATOMS-E070';
     case AtomsComposerJsonInvalid = 'ATOMS-E071';
     case DeployCredentialsMissing = 'ATOMS-E072';

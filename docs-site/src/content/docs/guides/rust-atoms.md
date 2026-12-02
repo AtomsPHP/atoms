@@ -245,6 +245,7 @@ atoms-packager stage .atoms/my-counter.atmr \
 
 ## See also
 
+- [Reconnecting after a browser refresh](/guides/websockets-timers/#reconnecting-after-a-browser-refresh) covers ticket issuance in Rust, browser connection code and revocation.
 - [Laravel for Rust quickstart](/getting-started/laravel-rust/) for the native Rust host adapter.
 - [CLI reference](/reference/cli/) for `--rust-bundle`, `--bundle`, and `atoms-packager` options.
 - [Limits](/reference/limits/) for `ATOMS_RUST_MAX_BUFFER_BYTES` and shared Worker limits.

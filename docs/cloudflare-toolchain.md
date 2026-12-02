@@ -461,6 +461,13 @@ Worker's observable verification behaviour is spec'd in
 `cloudflare/docs/runtime-spec.md` §Routing and auth; the key derivation itself is
 `docs/shared-secret.md`.
 
+For a same-origin browser, the application can issue a cookie-bound admission
+ticket and a separate resume credential. Set `ATOMS_WS_RESUME_ORIGIN` on the
+Worker and route the public WebSocket path through the application's origin.
+The binding and expiry rules are in `docs/ws-ticket-protocol.md`.
+Revocation uses the server bearer at
+`DELETE /atoms/:type/:id/grants?grantId=<id>`.
+
 ## 2. How a PHP CLI drives Wrangler: a pinned local binary, never `npx`
 
 Wrangler is a Node program; the CLI is PHP. This decision shapes `deploy`,

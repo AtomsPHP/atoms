@@ -8,12 +8,26 @@ pub async fn handle(ctx: Context, event: Value) -> Result<Value> {
     match event["kind"].as_str() {
         Some("invoke") => invoke(ctx, event).await,
         Some("ws.connect") => {
-            ctx.send(event["conn"]["id"].as_str().unwrap(), "connected")?;
+            let conn = event["conn"]["id"].as_str().unwrap();
+            let params = &event["params"];
+            match params["admission"].as_str() {
+                Some("throw") => return Err(Error::domain("Admission denied")),
+                Some("close") => ctx.close(conn, 1008, "Admission denied")?,
+                _ if params["probe"] == "resume" => {
+                    let state = &ctx.db().query(READ, &[])?[0]["value"];
+                    ctx.send_json(
+                        conn,
+                        &json!({"conn": conn, "params": params, "state": state}),
+                    )?;
+                }
+                _ => ctx.send(conn, "connected")?,
+            }
             Ok(Value::Null)
         }
         Some("ws.message") => {
             let conn = event["conn"]["id"].as_str().unwrap();
             match event["payload"].as_str().unwrap_or("") {
+                "kick" => ctx.close(conn, 1008, "Access revoked")?,
                 "wide" => ctx.send_json(conn, &json!({"wide":i64::MAX}))?,
                 "binary" => ctx.send_binary(conn, &[0, 255])?,
                 text if text.starts_with("json:") || text.starts_with("broadcast:") => {

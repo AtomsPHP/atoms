@@ -84,6 +84,10 @@ import { AtomsError } from './errors.js';
  * @property {number}   wsMaxSendBytes          Outbound cap for one Connection::send() or one broadcast frame.
  * @property {number}   wsMaxBroadcastSockets   Fan-out cap for one broadcast() call.
  * @property {number}   wsDebugMaxConnections   Connection rows the debug endpoint will list.
+ * @property {string}   wsResumeOrigin          Exact serialized public browser origin. Empty disables resumption.
+ * @property {number}   wsResumeClockSkewMs     Maximum issuer clock lead for v2 issuance and the destruction cutoff.
+ * @property {number}   wsResumeGraceMs         Reconnect window after the active socket disconnects.
+ * @property {number}   wsResumeMaxGrants       Per-Atom cap, including unexpired revocations.
  * @property {number}   wsTicketMaxBytes        Longest ticket string `/ws` will even look at.
  * @property {number}   timersMax             Per-Atom cap on scheduled timers (ATOMS_TIMERS_MAX).
  * @property {number}   timerNameMaxBytes     Byte-length cap on a timer name (ATOMS_TIMER_NAME_MAX_BYTES).
@@ -168,6 +172,13 @@ function posInt(env, name, dflt) {
 		})
 	);
 	return dflt;
+}
+
+/** @param {Env} env */
+function wsResumeClockSkew(env) {
+	const fallback = 1000;
+	const ms = int(env, 'ATOMS_WS_RESUME_CLOCK_SKEW_MS', fallback);
+	return Number.isSafeInteger(ms) && ms >= 0 ? ms : fallback;
 }
 
 /**
@@ -493,10 +504,14 @@ export function loadConfig(env) {
 		wsMaxSendBytes: int(env, 'ATOMS_WS_MAX_SEND_BYTES', 131072),
 		wsMaxBroadcastSockets: int(env, 'ATOMS_WS_MAX_BROADCAST_SOCKETS', 1000),
 		wsDebugMaxConnections: int(env, 'ATOMS_WS_DEBUG_MAX_CONNECTIONS', 100),
-		// The only ticket setting left here: this Worker verifies tickets but
+		// Ticket verification settings: this Worker verifies tickets but
 		// does not issue them, so the lifetime and the claim caps are the
 		// issuer's (docs/ws-ticket-protocol.md). Expiry takes no skew
 		// allowance, and there is deliberately no setting for one.
+		wsResumeOrigin: str(env, 'ATOMS_WS_RESUME_ORIGIN', ''),
+		wsResumeClockSkewMs: wsResumeClockSkew(env),
+		wsResumeGraceMs: posInt(env, 'ATOMS_WS_RESUME_GRACE_MS', 30000),
+		wsResumeMaxGrants: posInt(env, 'ATOMS_WS_RESUME_MAX_GRANTS', 256),
 		wsTicketMaxBytes: posInt(env, 'ATOMS_WS_TICKET_MAX_BYTES', 8192),
 
 		timersMax: int(env, 'ATOMS_TIMERS_MAX', 10000),

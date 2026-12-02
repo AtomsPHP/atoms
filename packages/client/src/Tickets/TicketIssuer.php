@@ -98,6 +98,63 @@ final class TicketIssuer
      */
     public function issue(string $type, string $id, array $claims = [], ?int $ttlMs = null): Ticket
     {
+        $payload = $this->initialPayload($type, $id, $claims, $ttlMs, ($this->clock)());
+
+        return new Ticket(
+            $this->sign($type, $id, self::VERSION, $payload, $this->config->ticketKey()),
+            $payload['exp'],
+        );
+    }
+
+    /**
+     * Authorize one browser grant using the binding established for this login.
+     *
+     * @param array<string, string> $claims
+     */
+    public function issueResumable(
+        string $type,
+        string $id,
+        ResumeCookie $cookie,
+        int $resumeTtlMs,
+        array $claims = [],
+        ?int $ttlMs = null,
+    ): ResumableTicket {
+        $now = ($this->clock)();
+        $initial = $this->initialPayload($type, $id, $claims, $ttlMs, $now);
+        $resumeExp = self::expiry($type, $id, $now, $resumeTtlMs);
+        if ($resumeExp < $initial['exp']) {
+            throw new InvalidTicketClaims($type, $id, 'the resume window must cover the initial ticket lifetime');
+        }
+
+        $binding = hash('sha256', $cookie->value());
+        $initial += ['b' => $binding, 'rExp' => $resumeExp, 'iat' => $now];
+        $resume = ['t' => $type, 'i' => $id, 'exp' => $resumeExp, 'jti' => $initial['jti'], 'b' => $binding];
+
+        return new ResumableTicket(
+            $this->sign($type, $id, 'v2', $initial, $this->config->ticketKey()),
+            $this->sign($type, $id, 'r1', $resume, $this->config->resumeKey()),
+            $initial['jti'],
+            $initial['exp'],
+            $resumeExp,
+        );
+    }
+
+    private static function expiry(string $type, string $id, int $now, int $ttlMs): int
+    {
+        // The Worker's epoch millisecond fields must be safe integers in JavaScript.
+        if ($ttlMs <= 0 || $now < 0 || $ttlMs > 9007199254740991 - $now) {
+            throw new InvalidTicketClaims($type, $id, 'the credential expiry is outside the valid epoch millisecond range');
+        }
+
+        return $now + $ttlMs;
+    }
+
+    /**
+     * @param array<string, string> $claims
+     * @return array{t: string, i: string, exp: int, jti: string, claims: object}
+     */
+    private function initialPayload(string $type, string $id, array $claims, ?int $ttlMs, int $now): array
+    {
         if (preg_match(self::TYPE_RE, $type) !== 1) {
             throw new InvalidTicketClaims($type, $id, sprintf(
                 'the atom type %s is not a valid type name (letters, digits and underscores, not starting with a digit)',
@@ -111,23 +168,24 @@ final class TicketIssuer
 
         $ttlMs ??= $this->config->wsTicketTtlMs;
 
-        if ($ttlMs <= 0) {
-            throw new InvalidTicketClaims($type, $id, sprintf(
-                'the ticket lifetime must be a positive number of milliseconds, got %d',
-                $ttlMs,
-            ));
+        if ($ttlMs <= 0 || $now > PHP_INT_MAX - $ttlMs) {
+            throw new InvalidTicketClaims($type, $id, 'the ticket lifetime must produce a later epoch millisecond timestamp');
         }
 
-        $payload = [
+        return [
             't' => $type,
             'i' => $id,
-            'exp' => ($this->clock)() + $ttlMs,
+            'exp' => $now + $ttlMs,
             'jti' => bin2hex(($this->randomBytes)(16)),
             // Cast, so an empty map serializes as {} rather than [], and a
             // numeric-string claim key cannot turn the map into a JSON list.
             'claims' => (object) $this->validateClaims($type, $id, $claims),
         ];
+    }
 
+    /** @param array<string, mixed> $payload */
+    private function sign(string $type, string $id, string $version, array $payload, string $key): string
+    {
         try {
             $json = json_encode(
                 $payload,
@@ -140,12 +198,12 @@ final class TicketIssuer
         $payloadSegment = self::base64UrlEncode($json);
         $signature = hash_hmac(
             'sha256',
-            self::VERSION . "\n" . $payloadSegment,
-            $this->config->ticketKey(),
+            $version . "\n" . $payloadSegment,
+            $key,
             true,
         );
 
-        $ticket = self::VERSION . '.' . $payloadSegment . '.' . self::base64UrlEncode($signature);
+        $ticket = $version . '.' . $payloadSegment . '.' . self::base64UrlEncode($signature);
 
         if (strlen($ticket) > self::MAX_TICKET_BYTES) {
             throw new InvalidTicketClaims($type, $id, sprintf(
@@ -155,10 +213,7 @@ final class TicketIssuer
             ));
         }
 
-        /** @var int $expiresAt */
-        $expiresAt = $payload['exp'];
-
-        return new Ticket($ticket, $expiresAt);
+        return $ticket;
     }
 
     /**

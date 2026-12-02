@@ -124,6 +124,7 @@ export class RustHost {
 			throw e;
 		} finally {
 			this.inTransaction = false;
+			this.owner.flushTransactionKicks?.();
 		}
 		this.owner.callbacks.onTransactionCommit();
 		return 1;

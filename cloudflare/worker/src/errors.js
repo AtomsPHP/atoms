@@ -52,6 +52,7 @@
  *   | 'turn_deadline_exceeded'
  *   | 'ws_conn_gone'
  *   | 'ws_fanout_limit'
+ *   | 'capacity_refused'
  *   | 'timer_invalid_name'
  *   | 'timer_limit'
  *   | 'ticket_invalid'
@@ -116,6 +117,7 @@ const GUEST_ERRORS = {
 const CODE_TABLE = {
 	...GUEST_ERRORS,
 	unauthenticated: { status: 401, retryable: false },
+	capacity_refused: { status: 503, retryable: true },
 	// The Worker's own configuration is unusable: ATOMS_SHARED_SECRET is absent
 	// or does not decode to exactly 32 bytes of base64 (or the optional
 	// ATOMS_SHARED_SECRET_PREVIOUS overlap is set and malformed). Every route

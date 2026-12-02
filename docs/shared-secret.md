@@ -21,6 +21,7 @@ string, 32-byte output:
 |---|---|---|---|
 | bearer | `atoms/bearer/v1` | 32 bytes, then **standard base64 (RFC 4648, padded — exactly 44 characters)** | the `Authorization: Bearer` value: the monolith derives and sends it, the Worker derives and compares |
 | WebSocket tickets | `atoms/ws-ticket/v1` | 32 bytes: raw bytes via `hash_hkdf()` on the monolith, imported as a non-extractable HMAC-SHA256 WebCrypto key on the Worker | ticket signing (application, `TicketIssuer`) and verification (Worker) — see `docs/ws-ticket-protocol.md` |
+| WebSocket resumption | `atoms/ws-resume/v1` | 32 bytes, HMAC-SHA256 | signing and verification of r1 credentials |
 | callbacks | `atoms/callback/v1` | 32 bytes: non-extractable HMAC-SHA256 WebCrypto key on the Worker; the same 32 raw bytes via `hash_hkdf()` on the monolith | callback HMAC-SHA256 signing (Worker) and verification (monolith) |
 
 The IKM for every derivation is the **decoded 32 raw bytes**, not the
@@ -43,6 +44,7 @@ Test secret (the bytes `0x00…0x1f`, base64): `AAECAwQFBgcICQoLDA0ODxAREhMUFRYX
 |---|---|
 | `atoms/bearer/v1` | `Dx6RY9LS43pOQhM4PMdaUWx3lk9mfyiiJZFfJtvl9E0=` |
 | `atoms/ws-ticket/v1` | `oAhR1o7PQdNULciqv8FZkgnlJ89a48C5wpdSEMXHBoA=` |
+| `atoms/ws-resume/v1` | `XcXZr72ayHiXIPAfQ5EvwzRPDghKRdYlP1jKSkB/eYk=` |
 | `atoms/callback/v1` | `o5hmDR6tAEEoECTVtZm/BT1yzFkGWZYcDXXI/V1cYSM=` |
 
 The bearer row doubles as the wire value: `Authorization: Bearer
@@ -121,11 +123,9 @@ secret in `.dev.vars` alone.
 
 ## Tickets: always signed, issued locally
 
-A signing key is always configured, so ticket issuance always produces the
-signed `v1.` form — under `ATOMS_BEARER_AUTH=disabled` too — and `/ws` always
-verifies the signature. There is no unsigned ticket form. A dev machine's
-tickets are signed by that machine's dev secret and are worthless anywhere
-else.
+The default issuer produces signed v1 tickets. Opt-in browser authorization
+produces signed v2 admission and r1 resume credentials. Both auth postures
+verify browser credentials, and each deployment uses its own secret.
 
 `Atoms\Client\Tickets\TicketIssuer` mints tickets in the application process
 from the same derived key — pure computation, no HTTP round trip. The wire
@@ -152,7 +152,7 @@ comparing. Comparison is `hash_equals()`. PHP has `hash_hkdf()`,
 
 ### The signing key never enters wasm
 
-Host JS derives all three keys from the secret, imports the ticket and
+Host JS derives the keys from the secret, imports the ticket, resume and
 callback keys as non-extractable (`extractable: false`) WebCrypto HMAC
 keys, and signs guest-built bodies itself. The guest never sees the secret
 or any derived key.
@@ -187,7 +187,8 @@ verification sites**:
 2. **The Worker's ticket signature check.** It verifies a ticket's HMAC
    under the current derived ticket key and, when
    `ATOMS_SHARED_SECRET_PREVIOUS` is set, under the previous one, and
-   accepts on either match. See `docs/ws-ticket-protocol.md` §Rotation.
+   accepts on either match. The same check for an r1 credential uses the
+   dedicated resume key under each configured secret. See `docs/ws-ticket-protocol.md` §Rotation.
 3. **The monolith's callback verification.** It derives the callback key
    from both secrets and accepts a callback whose HMAC verifies under
    either.

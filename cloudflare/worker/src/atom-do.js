@@ -30,6 +30,7 @@ import { loadConfig, META_KEYS } from './config.js';
 import { AtomsError, normalizeError, retryableFor, statusFor } from './errors.js';
 import { RustHost } from './rust-host.js';
 import { serviceHttp } from './http.js';
+import { GRANTS_TABLE, WS_EPOCH_TABLE, WebSocketGrants } from './ws-grants.js';
 import { TimersHost } from './timers.js';
 import {
 	WebSocketHost,
@@ -169,6 +170,9 @@ export class AtomDurableObject extends DurableObject {
 			config: this.config,
 			log: (level, fields) => this.log(level, fields),
 			incarnationRef: () => this.activeIncarnation(),
+			applicationClose: (connId) => this.applicationClose(connId),
+			activeGrantConnection: (connId) => this.admitting?.connId === connId
+				? !this.admitting.closed : this.grants.isActiveConnection(connId),
 		});
 		this.timers = new TimersHost({
 			ctx,
@@ -185,6 +189,9 @@ export class AtomDurableObject extends DurableObject {
 			timers: this.timers,
 			inTransactionRef: () => this.tx.open || this.rust?.inTransaction === true,
 		});
+		this.grants = new WebSocketGrants(this.bridge, this.config);
+		this.admitting = null;
+		this.transactionKicks = new Set();
 		this.tx = new TransactionMachine({ ctx, config: this.config, host: this, callbacks: this.callbacks });
 
 		// Residency-local WebSocket bookkeeping. None of this is ever
@@ -244,6 +251,14 @@ export class AtomDurableObject extends DurableObject {
 			if (call.kind === 'destroy') {
 				return envelope(await this.destroy(call.type, call.id));
 			}
+			if (call.kind === 'revokeGrant') {
+				return envelope(await this.enqueue(async () => {
+					this.checkStoredIdentity(call.type, call.id);
+					const { revoked, conn } = this.grants.revoke(call.grantId, call.admitExpiresAt, now());
+					this.closeGrantSocket(conn, 'Authorization revoked');
+					return { ok: true, revoked };
+				}));
+			}
 			if (call.kind === 'info') {
 				return envelope({ ok: true, info: await this.info(call.type, call.id) });
 			}
@@ -278,26 +293,23 @@ export class AtomDurableObject extends DurableObject {
 		/** @type {any} */
 		let call;
 		try {
-			call = JSON.parse(url.searchParams.get('call') ?? '');
-		} catch (e) {
-			return wsErrorResponse('invalid_request', `unreadable ws call parameter: ${String(e)}`);
+			const header = request.headers.get('x-atoms-ws-call');
+			call = JSON.parse(header === null ? (url.searchParams.get('call') ?? '') : decodeURIComponent(header));
+		} catch {
+			return wsErrorResponse('invalid_request', 'Unreadable internal WebSocket request');
 		}
 		if (typeof call !== 'object' || call === null || typeof call.type !== 'string' || typeof call.id !== 'string') {
 			return wsErrorResponse('invalid_request', 'ws call parameter is missing "type"/"id"');
 		}
-		const { type, id } = call;
-		const params = typeof call.params === 'object' && call.params !== null ? call.params : {};
-		const channels = Array.isArray(call.channels) ? call.channels.map(String) : [];
-
+		const { type, id, grant } = call;
+		let scope = { params: call.params ?? {}, channels: call.channels ?? [], claims: {} };
+		let oldConn = null;
 		try {
 			const client = await this.withCallbackWindow(
 				{ type, id },
 				() => {
-					// Step A4: host-minted identity. Nothing here is derived from guest
-					// memory — id, channels, and the current incarnation UUID are the
-					// whole attachment.
 					const connId = crypto.randomUUID();
-					const attachment = buildAttachment(connId, channels, this.incarnation);
+					const attachment = buildAttachment(connId, scope.channels, this.incarnation, !!grant);
 					if (attachmentByteLength(attachment) > this.config.wsMaxAttachmentBytes) {
 						throw new AtomsError(
 							'invalid_request',
@@ -305,46 +317,48 @@ export class AtomDurableObject extends DurableObject {
 								`ATOMS_WS_MAX_ATTACHMENT_BYTES (${this.config.wsMaxAttachmentBytes})`
 						);
 					}
-
-					// Step A5: accept, THEN attach, THEN memoize — in that order, so a
-					// frame arriving the instant after accept still finds a readable
-					// attachment (a frame sent between acceptWebSocket() and the 101
-					// response still reaches the client; the same ordering argument
-					// applies to reads).
 					const pair = new WebSocketPair();
 					const server = pair[1];
-					const clientSide = pair[0];
 					const tags = [
 						this.config.wsConnTagPrefix + connId,
-						...channels.map((c) => this.config.wsChannelTagPrefix + c),
+						...scope.channels.map((c) => this.config.wsChannelTagPrefix + c),
 					];
 					this.ctx.acceptWebSocket(server, tags);
 					server.serializeAttachment(attachment);
 					this.ws.noteSocket(connId, server);
-
 					this.wsConnectsThisResidency++;
 					this.wsTurnsThisResidency++;
-					return { server, clientSide, connId };
+					return { server, clientSide: pair[0], connId };
 				},
 				async ({ server, clientSide, connId }) => {
-					const conn = { id: connId, channels };
+					const conn = { id: connId, channels: scope.channels };
+					const params = Object.assign(Object.create(null), scope.params, scope.claims);
+					if (grant) this.admitting = { connId, closed: false };
 					try {
-						// Step A6: onConnect fires from exactly this one place
-						// — no wake path can ever reach ws.connect.
 						const result = await this.runTurn({ ok: true, kind: 'ws.connect', conn, params });
-						if (result.ok !== true) {
-							// An ok:false envelope (onConnect threw, caught by run_ws_turn())
-							// is logged and the connection is KEPT.
+						if (grant) {
+							if (!result.ok || this.admitting.closed || server.readyState !== WebSocket.OPEN) {
+								throw new AtomsError('ticket_invalid', 'WebSocket admission denied');
+							}
+							this.grants.accept(grant, scope, this.incarnation, connId, oldConn, now());
+							this.closeGrantSocket(oldConn, 'Connection replaced');
+						} else if (!result.ok) {
+							// Legacy connections keep their historical onConnect error behavior.
 							this.log('warning', {
-								msg: 'atoms.ws.connect_turn_failed',
-								conn: connId,
-								code: /** @type {any} */ (result).error?.code,
-								error: /** @type {any} */ (result).error?.message,
+								msg: 'atoms.ws.connect_turn_failed', conn: connId,
+								code: result.error?.code, error: result.error?.message,
 							});
 						}
 					} catch (e) {
-						// A THROW means the residency was poisoned mid-onConnect: a
-						// connection whose onConnect never ran must not exist.
+						if (grant) {
+							this.grants.revoke(grant.id, null, now());
+							this.closeGrantSocket(oldConn, 'Authorization revoked');
+							try {
+								server.serializeAttachment(buildRetiredAttachment(connId));
+							} catch {
+								// Its persisted grant already denies application traffic.
+							}
+						}
 						try {
 							server.close(1011, 'atoms: onConnect failed to run');
 						} catch {
@@ -352,11 +366,17 @@ export class AtomDurableObject extends DurableObject {
 						}
 						this.ws.forgetSocket(connId);
 						throw e;
+					} finally {
+						this.admitting = null;
 					}
-
 					return clientSide;
 				},
-				(collector) => this.settleDeliveries(collector)
+				(collector) => this.settleDeliveries(collector),
+				{ beforeActivation: () => {
+					if (grant) {
+						({ scope, oldConn } = this.grants.prepare(grant, this.activeIncarnation(), scope.params, scope.channels, now()));
+					}
+				} }
 			);
 			// Step A7.
 			return new Response(null, { status: 101, webSocket: client });
@@ -372,6 +392,37 @@ export class AtomDurableObject extends DurableObject {
 			}
 			return wsErrorResponse(n.code, n.message);
 		}
+	}
+
+	/** A closing socket may remain in the platform tag index until its close event arrives. */
+	closeGrantSocket(connId, reason) {
+		if (!connId) return;
+		const ws = this.ws.physicalSocketFor(connId);
+		if (!ws) return;
+		try {
+			this.ws.markClosing(ws);
+		} catch {
+			// The persisted grant already fences this socket even if its attachment cannot be updated.
+		}
+		try {
+			ws.close(1000, reason);
+		} catch {
+			// A simultaneous physical disconnect already has the desired outcome.
+		}
+		this.ws.forgetSocket(connId);
+	}
+
+	applicationClose(connId) {
+		if (this.admitting?.connId === connId) this.admitting.closed = true;
+		if (!this.grants.kick(connId)) return false;
+		// Closing a socket is irreversible even if the guest's SQL transaction rolls back.
+		if (this.tx.open || this.rust?.inTransaction) this.transactionKicks.add(connId);
+		return true;
+	}
+
+	flushTransactionKicks() {
+		for (const connId of this.transactionKicks) this.grants.kick(connId);
+		this.transactionKicks.clear();
 	}
 
 	/**
@@ -483,7 +534,9 @@ export class AtomDurableObject extends DurableObject {
 				return;
 			}
 
+			if (!opts.dedupe && !this.ws.isAuthorizedAttachment(att)) return;
 			if (opts.dedupe) {
+				if (att.closing !== undefined) this.grants.disconnect(att.id, now());
 				// The Set is residency-lived: it is never cleared per event,
 				// because the second of `webSocketError`/`webSocketClose` for one
 				// socket arrives AFTER the first has finished, and an entry removed
@@ -643,13 +696,14 @@ export class AtomDurableObject extends DurableObject {
 	 * @param {(() => any) | null} mid
 	 * @param {(mid: any) => Promise<T>} turn
 	 * @param {(collector: import('./callbacks.js').TurnCollector) => Promise<void>} settle
-	 * @param {{rearmTimers?: boolean}} [opts]
+	 * @param {{rearmTimers?: boolean, beforeActivation?: () => void}} [opts]
 	 * @returns {Promise<T>}
 	 */
 	withCallbackWindow(identity, mid, turn, settle, opts = {}) {
 		const rearmTimers = opts.rearmTimers ?? true;
 		const collector = this.callbacks.newCollector();
 		const run = this.enqueue(async () => {
+			opts.beforeActivation?.();
 			await this.ensureActive(identity.type, identity.id);
 			const pre = mid ? mid() : undefined;
 			this.beginWindow(collector);
@@ -1383,9 +1437,9 @@ export class AtomDurableObject extends DurableObject {
 	 * timer dispatches, and alarm re-arming. Runs `onDeactivation()` best-effort
 	 * ONLY for a healthy resident PHP guest under the existing turn limits,
 	 * then strictly after it settles discards PHP, retires and closes all
-	 * sockets with code `1000` and reason `Atom destroyed`, clears timers and
-	 * the platform alarm, awaits `ctx.storage.deleteAll()`, and resets host
-	 * residency state so immediate same-ID reuse starts fresh.
+	 * sockets with code `1000` and reason `Atom destroyed`, clears timers, the
+	 * platform alarm and Atom data, and resets the host residency. An opt-in
+	 * deployment also fences tickets issued for the destroyed incarnation.
 	 *
 	 * @param {string} type
 	 * @param {string} id
@@ -1410,8 +1464,10 @@ export class AtomDurableObject extends DurableObject {
 				if (state.rawSocketCount > 0) {
 					this.retireAndCloseAllSockets();
 				}
-				if (state.hasAnyStorage || state.hasAlarm) {
-					await this.wipeStorage();
+				const hasGrantState = state.storage.tables.includes(GRANTS_TABLE) || state.storage.tables.includes(WS_EPOCH_TABLE);
+				const otherStorage = state.storage.objects.some(o => o.name !== GRANTS_TABLE && o.name !== WS_EPOCH_TABLE);
+				if (otherStorage || state.hasAlarm) {
+					await this.wipeStorage(hasGrantState, false);
 				}
 				this.resetDestroyedHostState();
 				return { ok: true, destroyed: false };
@@ -1452,7 +1508,9 @@ export class AtomDurableObject extends DurableObject {
 			this.discardPhp();
 			this.retireAndCloseAllSockets();
 			this.timers.reset();
-			await this.wipeStorage();
+			const fenceAdmission = !!this.config.wsResumeOrigin || this.bridge.tableExists(GRANTS_TABLE) ||
+				this.bridge.tableExists(WS_EPOCH_TABLE);
+			await this.wipeStorage(fenceAdmission, true);
 			this.resetDestroyedHostState();
 
 			this.log('info', {
@@ -1495,13 +1553,36 @@ export class AtomDurableObject extends DurableObject {
 	}
 
 	/**
-	 * Delete the platform alarm and all Durable Object SQLite/KV storage.
-	 * Awaited before `destroy()` reports success so storage failures surface
-	 * through the error envelope.
+	 * Delete the platform alarm and Atom storage. When resumption is in use,
+	 * retain the host's destruction cutoff across same-ID reuse. Repeated deletes
+	 * of an absent Atom must also preserve pre-admission revocations.
+	 * @param {boolean} keepFence
+	 * @param {boolean} destroyed
 	 */
-	async wipeStorage() {
+	async wipeStorage(keepFence, destroyed) {
 		await this.ctx.storage.deleteAlarm();
-		await this.ctx.storage.deleteAll();
+		if (!keepFence) {
+			await this.ctx.storage.deleteAll();
+			return;
+		}
+		// deleteAll() resets the database file and cannot participate in a transaction.
+		// Drop the Atom's SQL objects and update the cutoff in a single commit; a failed
+		// destruction can never leave an empty database that accepts the previous grant.
+		this.ctx.storage.transactionSync(() => {
+			this.sql.exec('PRAGMA defer_foreign_keys = ON');
+			const { objects } = this.bridge.inspectStorage();
+			// Views and triggers must disappear before their tables. Dropping a virtual
+			// table also drops its shadow tables, so subsequent drops use IF EXISTS.
+			for (const type of ['trigger', 'view', 'table']) {
+				for (const object of objects) {
+					if (object.type !== type || object.name === WS_EPOCH_TABLE ||
+						(!destroyed && object.name === GRANTS_TABLE)) continue;
+					const name = object.name.replaceAll('"', '""');
+					this.sql.exec(`DROP ${type} IF EXISTS "${name}"`);
+				}
+			}
+			if (destroyed) this.grants.writeFence(now());
+		});
 	}
 
 	/**
@@ -1669,8 +1750,7 @@ export class AtomDurableObject extends DurableObject {
 
 	/**
 	 * Residency info for `GET /debug/:type/:id/info`. `info()` itself performs
-	 * no writes and never activates PHP: safe on an empty database, leaves
-	 * absent/deleted/scaffolding IDs with zero tables or alarms, and usable to
+	 * no writes and never activates PHP. Safe on an empty database and usable to
 	 * observe evicted or destroyed residencies (cold DO construction persists
 	 * `__atoms_meta.constructions` only when `atom_type` already exists).
 	 *

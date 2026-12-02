@@ -21,6 +21,8 @@ final class AtomsConfig
     /** Memoized {@see self::ticketKey()}. */
     private ?string $ticketKeyCache = null;
 
+    private ?string $resumeKeyCache = null;
+
     /**
      * Memoized {@see self::callbackKeys()}.
      *
@@ -182,6 +184,12 @@ final class AtomsConfig
     public function ticketKey(): string
     {
         return $this->ticketKeyCache ??= KeyDerivation::ticketKey($this->sharedSecret);
+    }
+
+    /** Raw signing key for resume credentials. */
+    public function resumeKey(): string
+    {
+        return $this->resumeKeyCache ??= KeyDerivation::resumeKey($this->sharedSecret);
     }
 
     private static function nullableString(mixed $value): ?string

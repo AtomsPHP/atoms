@@ -32,6 +32,9 @@ final class KeyDerivation
     /** HKDF `info` for the HMAC-SHA256 key WebSocket connection tickets are signed with. */
     public const TICKET_INFO = 'atoms/ws-ticket/v1';
 
+    /** HKDF info for the HMAC key signing browser resume credentials. */
+    public const RESUME_INFO = 'atoms/ws-resume/v1';
+
     /** Decoded length of the shared secret, and of every key derived from it. */
     public const SECRET_BYTES = 32;
 
@@ -99,6 +102,11 @@ final class KeyDerivation
     public static function ticketKey(string $secret, string $setting = 'ATOMS_SHARED_SECRET'): string
     {
         return self::derive(self::decodeSecret($secret, $setting), self::TICKET_INFO);
+    }
+
+    public static function resumeKey(string $secret): string
+    {
+        return self::derive(self::decodeSecret($secret), self::RESUME_INFO);
     }
 
     /**
