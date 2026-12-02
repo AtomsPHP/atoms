@@ -43,7 +43,7 @@ final class Discovery
         /** @var list<Violation> $violations */
         $violations = [];
 
-        foreach ($this->phpFiles($atomsDir) as $absolute) {
+        foreach (self::phpFiles($atomsDir) as $absolute) {
             $relative = self::relativePath($rootDir, $absolute);
             try {
                 $file = $this->parser->parse($absolute, $relative);
@@ -255,15 +255,20 @@ final class Discovery
     /**
      * @return list<string> absolute paths of *.php files, excluding migration dirs
      */
-    private function phpFiles(string $dir): array
+    public static function phpFiles(string $dir): array
     {
         if (!is_dir($dir)) {
             return [];
         }
 
-        $iterator = new \RecursiveIteratorIterator(
+        // Direct child crates are packaged by the Rust toolchain. Keep their
+        // source, tests and Cargo target directories out of PHP discovery.
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-        );
+            static fn (\SplFileInfo $file): bool => !$file->isDir()
+                || $file->getPath() !== rtrim($dir, '/\\')
+                || RustGuest::at($file->getPathname()) === null,
+        ));
 
         $files = [];
         /** @var \SplFileInfo $info */

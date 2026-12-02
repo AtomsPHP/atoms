@@ -16,6 +16,7 @@ cargo test --locked -p atoms-callbacks --all-features --test route redis_shared_
 cargo build --locked -p atoms-example -p atoms-packager
 cargo build --locked -p atoms-callbacks --example callback_fixture
 cargo build --release --locked -p atoms-counter --target wasm32-unknown-unknown
+node tests/native-cli.mjs
 node "$worker/scripts/build-bundle.mjs"
 node callbacks/tests/interop.mjs
 

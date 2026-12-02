@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Atoms\Cli\Command;
 
+use Atoms\Cli\Build\BuildSources;
+use Atoms\Cli\Build\RustGuest;
 use Atoms\Cli\Cloudflare\CloudflareTarget;
 use Atoms\Cli\Config\AtomsJson;
 use Atoms\Errors\AtomsError;
@@ -63,7 +65,7 @@ abstract class AbstractCommand extends Command
     {
         $root = $input->getOption('root');
         if (\is_string($root) && $root !== '') {
-            return rtrim($root, '/');
+            return Path::makeAbsolute($root, getcwd() ?: '.');
         }
 
         $cwd = getcwd();
@@ -74,6 +76,16 @@ abstract class AbstractCommand extends Command
     protected function atomsJson(InputInterface $input): AtomsJson
     {
         return AtomsJson::locate($this->rootDir($input));
+    }
+
+    protected function buildSources(InputInterface $input): BuildSources
+    {
+        $source = BuildSources::locate($this->rootDir($input));
+        if ($input->getOption('wasm') !== null && \count($source->rust) !== 1) {
+            throw RustGuest::error('--wasm requires one Rust Atom crate with atom.json and Cargo.toml. Select the crate with --root');
+        }
+
+        return $source;
     }
 
     /**

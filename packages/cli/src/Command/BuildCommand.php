@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Atoms\Cli\Command;
 
 use Atoms\Cli\Build\Builder;
+use Atoms\Cli\Build\RustPackager;
 use Atoms\Errors\AtomsError;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
@@ -17,14 +18,17 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'build', description: 'Build a deterministic Atoms bundle')]
 final class BuildCommand extends AbstractCommand
 {
-    public function __construct(private readonly Builder $builder = new Builder())
-    {
+    public function __construct(
+        private readonly Builder $builder = new Builder(),
+        private readonly RustPackager $packager = new RustPackager(),
+    ) {
         parent::__construct();
     }
 
     protected function configure(): void
     {
         parent::configure();
+        $this->addOption('wasm', null, InputOption::VALUE_REQUIRED, 'Compiled Rust Atom module (defaults to the release Wasm output)');
         $this->addOption('fast', null, InputOption::VALUE_NONE, 'Skip the vendor stage; refuses (ATOMS-E107) if atoms-composer.json declares packages');
         $this->addOption('out', null, InputOption::VALUE_REQUIRED, 'Output directory (defaults to .atoms/build)');
     }
@@ -32,11 +36,18 @@ final class BuildCommand extends AbstractCommand
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
-            $config = $this->atomsJson($input);
+            $sources = $this->buildSources($input);
             $out = $input->getOption('out');
-            $outDir = \is_string($out) && $out !== '' ? $out : $config->rootDir . '/.atoms/build';
+            $outDir = \is_string($out) && $out !== '' ? $out : $sources->rootDir . '/.atoms/build';
 
-            $result = $this->builder->build($config, $outDir, $input->getOption('fast') === true);
+            foreach ($sources->rust as $guest) {
+                $artifact = $this->packager->build($guest, self::stringOption($input, 'wasm'), $outDir);
+                $output->writeln('Rust Atom artifact: ' . $artifact, OutputInterface::OUTPUT_RAW);
+            }
+            if ($sources->php === null) {
+                return self::SUCCESS;
+            }
+            $result = $this->builder->build($sources->php, $outDir, $input->getOption('fast') === true);
         } catch (AtomsError $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
 

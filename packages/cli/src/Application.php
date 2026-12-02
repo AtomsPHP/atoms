@@ -19,6 +19,7 @@ use Atoms\Cli\Command\SecretsListCommand;
 use Atoms\Cli\Command\SharedSecretSetCommand;
 use Atoms\Cli\Command\SharedSecretUnsetCommand;
 use Atoms\Cli\Command\SecretsSetCommand;
+use Atoms\Cli\Command\StageCommand;
 use Atoms\Cli\Command\StatusCommand;
 use Atoms\Cli\Command\TokenCommand;
 use Atoms\Cli\Command\ValidateCommand;
@@ -47,6 +48,7 @@ final class Application extends ConsoleApplication
             new MakeAtomCommand(),
             new ValidateCommand(),
             new BuildCommand(),
+            new StageCommand(),
             new DiffCommand(),
             new DeployCommand($wrangler),
             new RollbackCommand($wrangler),

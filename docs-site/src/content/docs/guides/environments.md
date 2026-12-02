@@ -79,7 +79,7 @@ is unset, and `atoms dev` warns and starts without a callback URL.
 `atoms:deploy` (along with `atoms:dev`, `atoms:status`, and `atoms:rollback`,
 when `CallerEnv::capture()` runs at startup) read the same sources as
 `vendor/bin/atoms`, and ignore your application's `.env`. Set deployment
-values in your shell, in CI, or in `.env.atoms.<environment>`.
+values in your shell, in CI, or in `.env.atoms.<environment>`. The Rust wrappers launch the Cargo-installed `atoms` on `PATH`; `ATOMS_CLI_BIN` selects an explicit executable.
 
 ## Custom domains
 

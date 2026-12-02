@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Atoms\Cli\Command;
 
+use Atoms\Cli\Build\RustGuest;
 use Atoms\Cli\Config\AtomsDotenv;
 use Atoms\Cli\Release\RuntimeVersion;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -23,7 +24,7 @@ final class InitCommand extends AbstractCommand
     {
         parent::configure();
         $this->addOption('project', null, InputOption::VALUE_REQUIRED, 'Project slug (defaults to the directory name)');
-        $this->addOption('path', null, InputOption::VALUE_REQUIRED, 'Atoms source path (defaults to app/Atoms)');
+        $this->addOption('path', null, InputOption::VALUE_REQUIRED, 'Atoms source path (defaults to the current Rust Atom crate or app/Atoms)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -41,7 +42,8 @@ final class InitCommand extends AbstractCommand
         $project = \is_string($projectOpt) && $projectOpt !== '' ? $projectOpt : basename($root);
 
         $pathOpt = $input->getOption('path');
-        $atomsPath = \is_string($pathOpt) && $pathOpt !== '' ? trim($pathOpt, '/') : 'app/Atoms';
+        $defaultPath = RustGuest::at($root) !== null ? '.' : 'app/Atoms';
+        $atomsPath = \is_string($pathOpt) && $pathOpt !== '' ? trim($pathOpt, '/') : $defaultPath;
 
         $atomsJson = [
             'project' => $project,
@@ -131,7 +133,11 @@ final class InitCommand extends AbstractCommand
         }
 
         $output->writeln('<info>✓ Wrote atoms.json and atoms-composer.json.</info>');
-        $output->writeln('  Next: atoms make:atom GameRoom --with-methods --with-migration');
+        if (RustGuest::at($root . '/' . $atomsPath) !== null) {
+            $output->writeln('  Compile the guest with cargo build --release --target wasm32-unknown-unknown, then run atoms build.');
+        } else {
+            $output->writeln('  Next: atoms make:atom GameRoom --with-methods --with-migration');
+        }
         $output->writeln('  Then, to deploy: set each environment\'s "worker_name", "account_id" and "callback_url"');
         $output->writeln('  ("callback_url" starts empty, so $this->app()/dispatch() are unavailable until you set it;');
         $output->writeln('  use "${ATOMS_CALLBACK_URL}" there to explicitly read CI\'s environment),');

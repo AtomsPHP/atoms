@@ -171,6 +171,36 @@ function runtimeManifest(release, developmentManifest) {
 	};
 }
 
+// Keep the Wrangler dependency graph at the versions in the same lockfile.
+// Resolve nested npm dependencies from their importing package.
+function rustLockfile(lock, manifest) {
+	const packages = { '': { ...lock.packages[''], dependencies: {}, devDependencies: manifest.devDependencies } };
+	const pending = Object.keys(manifest.devDependencies).map(name => `node_modules/${name}`);
+	while (pending.length > 0) {
+		const key = pending.pop();
+		if (Object.hasOwn(packages, key)) continue;
+		const pkg = lock.packages[key];
+		if (!pkg) throw new Error(`Missing locked package ${key}`);
+		packages[key] = pkg;
+		for (const name of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies })) {
+			let parent = key;
+			while (true) {
+				const dependency = [parent, 'node_modules', name].filter(Boolean).join('/');
+				if (Object.hasOwn(lock.packages, dependency)) {
+					pending.push(dependency);
+					break;
+				}
+				if (!parent) {
+					if (pkg.peerDependenciesMeta?.[name]?.optional || Object.hasOwn(pkg.optionalDependencies ?? {}, name)) break;
+					throw new Error(`Missing locked dependency ${name} of ${key}`);
+				}
+				parent = parent.slice(0, Math.max(0, parent.lastIndexOf('node_modules/'))).replace(/\/$/, '');
+			}
+		}
+	}
+	return { ...lock, packages };
+}
+
 export function stageRuntimePackage(stageRoot) {
 	const release = readJson(join(repoRoot, 'release', 'manifest.json'));
 	const developmentManifest = readJson(join(workerRoot, 'package.json'));
@@ -258,6 +288,7 @@ export function stageRuntimePackage(stageRoot) {
 		files: [
 			'bin/',
 			'template/',
+			'rust-template/',
 			'README.md',
 			'LICENSE',
 			'THIRD_PARTY_NOTICES.md',
@@ -285,6 +316,20 @@ export function stageRuntimePackage(stageRoot) {
 	// the stamp is a deterministic function of the template.
 	const stamp = runtimeStamp(join(stageRoot, 'template'), release.runtime);
 	writeFileSync(join(stageRoot, 'template', RUNTIME_STAMP), `${JSON.stringify(stamp, null, 2)}\n`);
+
+	// Rust deployments use the same Worker host and Wrangler pin, with just
+	// the modules reachable from the host entry and the Rust ABI marker.
+	const rustRoot = join(stageRoot, 'rust-template');
+	for (const file of [...packagedModules(['src/index.js']), 'gitignore', 'wrangler.jsonc', 'release/rust-abi', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+		copy(join(stageRoot, 'template', file), join(rustRoot, file));
+	}
+	const rustManifest = { ...templateManifest, description: 'Cloudflare Worker for Rust Atoms.', dependencies: {},
+		scripts: { dev: 'wrangler dev', deploy: 'wrangler deploy' } };
+	writeFileSync(join(rustRoot, 'package.json'), JSON.stringify(rustManifest, null, 2) + '\n');
+	writeFileSync(join(rustRoot, 'package-lock.json'), JSON.stringify(rustLockfile(lock, rustManifest), null, 2) + '\n');
+	writeFileSync(join(rustRoot, 'README.md'), 'Run `npm ci` here to install Wrangler. Use `atoms dev` and `atoms deploy` from your Rust project.\n');
+	const rustStamp = { ...runtimeStamp(rustRoot, release.runtime), profile: 'rust' };
+	writeFileSync(join(rustRoot, RUNTIME_STAMP), JSON.stringify(rustStamp, null, 2) + '\n');
 
 	return { packageManifest, templateManifest, stamp };
 }

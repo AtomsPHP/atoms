@@ -3,14 +3,15 @@ title: CLI reference
 description: The atoms commands for project setup, validation, builds, local development, and Cloudflare operation.
 ---
 
-Run the project-local executable as `vendor/bin/atoms`. Every command accepts `--root` to select the application root.
+For Rust projects, install `atoms` with `cargo install --locked atoms-packager`. PHP projects can use Composer’s project-local `vendor/bin/atoms`. Both accept `--root` to select the application root.
 
 | Command | Purpose |
 |---|---|
 | `init` | Create `atoms.json` and `atoms-composer.json`; print the pinned runtime scaffold command. |
 | `make:atom NAME` | Scaffold an Atom; optionally add Methods, a first migration, or WebSocket handlers. |
-| `validate` | Discover and statically validate the configured Atom tree. |
-| `build` | Produce a deterministic bundle and manifest. |
+| `validate [ARTIFACT]` | Check the configured PHP and Rust Atoms, or validate a saved Rust artifact. |
+| `build` | Build a PHP bundle and manifest, a Rust artifact for each guest crate, or both. |
+| `stage ARTIFACT...` | Stage saved Rust artifacts in a Worker. Use `--php FILE` to include a generated PHP bundle. |
 | `diff` | Compare the current manifest with a saved manifest. |
 | `dev` | Build and run the local Worker through its installed Wrangler. |
 | `deploy` | Build, stage, and deploy through the installed Wrangler; `--dry-run` packages without deploying. |
@@ -74,11 +75,11 @@ After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to reb
 
 ## Command options
 
-- **`init`** — `--project` (defaults to the directory name), `--path` (defaults to `app/Atoms`). Refuses if `atoms.json` already exists. Also appends `/.atoms/` and `/.env.atoms.*` to `.gitignore`, each only if absent.
+- **`init`** — `--project` (defaults to the directory name), `--path` (defaults to `.` in a Rust Atom crate and `app/Atoms` elsewhere). Refuses if `atoms.json` already exists. Also appends `/.atoms/` and `/.env.atoms.*` to `.gitignore`, each only if absent.
 - **`make:atom NAME`** — `--with-methods`, `--with-migration`, `--websocket`. `NAME` must be a valid PHP class name.
 - **`phpstan:install`** — creates `phpstan.atoms.neon` with the Atoms rules, level 8, and Atom/shared source paths from `atoms.json`. Existing files are preserved, including application PHPStan configs. After creating an Atom, run `vendor/bin/atoms validate` for the selected Worker and `vendor/bin/phpstan analyse --configuration=phpstan.atoms.neon` for type and boundary checks. Install `atoms/phpstan-rules` as a development dependency if the command reports it missing. Laravel's `atoms:install` runs this step automatically.
-- **`validate`** — `--json` for machine-readable output.
-- **`build`** — `--fast` skips the vendor stage (refuses with `ATOMS-E107` if `atoms-composer.json` declares packages); `--out` (defaults to `.atoms/build`).
+- **`validate`** accepts `--json` for machine-readable output and `--wasm FILE` to select a compiled module for a single guest. Pass an artifact path to check an existing `.atmr` file.
+- **`build`** writes to `.atoms/build` or the directory given by `--out`. Use `--wasm FILE` to select a compiled module for a single Rust guest. For PHP, `--fast` skips the vendor stage and refuses with `ATOMS-E107` if `atoms-composer.json` declares packages.
 - **`diff`** — `--against` a saved `manifest.json` to compare with the current one.
 - **`dev`** — `--env` (required), `--port` (defaults to `8787`), `--callback-url` (overrides everything else; otherwise `ATOMS_CALLBACK_URL` from the environment this command was started with, then from `.env.atoms.<env>`, then the selected environment's `callback_url`), `--worker-dir` (defaults to `atoms-worker/` beside `atoms.json`), `--bundle` to stage a prebuilt PHP bundle instead of building (relative to the current directory), `--manifest` (requires `--bundle`; relative to the current directory, defaulting to `manifest.json` beside `--bundle`), `--rust-bundle` (repeatable, one per precompiled `.atmr` Rust Atom artifact; combine with `--bundle` for a mixed PHP + Rust Worker), `--no-build` to reuse the bundle already staged in the Worker project (cannot be combined with `--bundle` or `--rust-bundle`).
 - **`deploy`** — `--env` (required), `--dry-run` to package without uploading or deploying, `--outdir` to retain Wrangler output (relative to the current directory; also accepted on a real deploy), `--bundle` to deploy a prebuilt PHP bundle instead of building (relative to the current directory), `--manifest` (requires `--bundle`; relative to the current directory, defaulting to `manifest.json` beside `--bundle`), `--rust-bundle` (repeatable, one per precompiled `.atmr` Rust Atom artifact; combine with `--bundle` for a mixed PHP + Rust Worker), `--worker-dir`, `--callback-url` (overrides everything else; otherwise `ATOMS_CALLBACK_URL` from the environment this command was started with, then from `.env.atoms.<env>`, then the selected environment's `callback_url` — the same order `dev` uses).
@@ -91,15 +92,26 @@ After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to reb
 
 ## Rust packager (`atoms-packager`)
 
-Install the standalone Rust Atom packager with `cargo install --locked atoms-packager`. When you pass `--rust-bundle` to `atoms dev` or `atoms deploy`, the CLI invokes `atoms-packager` from `PATH` to validate and stage the `.atmr` artifacts.
+Install the native `atoms` executable with `cargo install --locked atoms-packager`. In Rust projects it directly packages the compiled guest and invokes Wrangler for Worker operations. The Rust Worker scaffold (`atoms-runtime-cloudflare init atoms-worker --rust`) installs the Wrangler dependencies without PHP-Wasm. In PHP and mixed projects, the executable forwards to the project's `vendor/bin/atoms`.
 
-| Subcommand | Purpose |
-|---|---|
-| `pack <DESCRIPTOR> <WASM> <OUTPUT>` | Validate `atom.json` and the compiled `wasm32-unknown-unknown` module against Rust guest ABI 1, and write a deterministic `.atmr` artifact with its ordered SQL migrations and SHA-256 trailer. |
-| `validate <ARTIFACT>` | Verify the artifact checksum, format, descriptor, and Wasm ABI without staging. |
-| `stage <ARTIFACT>... --worker <DIR> [--php <FILE>]` | Check `release/rust-abi` in `<DIR>`, reject duplicate Atom types, write content-addressed `.wasm` dependencies, and atomically update `src/bundle.generated.js` (optionally merging a generated PHP bundle from `<DIR>/src`). |
+`build` and `validate` work from a Rust Atom crate or a subdirectory. At an application root, `paths.atoms` in `atoms.json` selects the sources. It can point to one Rust crate or a directory of PHP Atoms and Rust guest crates. Each Rust crate directly under that directory has its own `Cargo.toml` and `atom.json`. A Rust host can use PHP Atoms with the same layout as a PHP host.
 
-See [Rust Atoms](/guides/rust-atoms/) for the full compile, pack, and deploy workflow.
+The CLI looks for compiled modules in `target/wasm32-unknown-unknown/release` in the crate or enclosing workspace. It honors `CARGO_TARGET_DIR`. When there are several modules, the embedded descriptor identifies candidates and the native packager checks the selected module. For custom layouts or ambiguous outputs, use `atoms build --root path/to/crate --wasm path/to/module.wasm`.
+
+```bash
+atoms validate
+atoms build
+atoms dev --env staging
+atoms deploy --env production --dry-run
+```
+
+Each Rust crate produces `.atoms/build/<crate-directory>.atmr`. To use saved artifacts, pass them explicitly to `validate`, `stage`, `dev`, or `deploy`. In this example the crate directory is named `counter`.
+
+```bash
+atoms validate .atoms/build/counter.atmr
+atoms stage .atoms/build/counter.atmr --worker atoms-worker
+atoms deploy --env production --rust-bundle .atoms/build/counter.atmr
+```
 
 ## Secrets
 

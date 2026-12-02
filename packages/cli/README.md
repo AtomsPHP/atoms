@@ -10,6 +10,8 @@ composer require --dev atoms/cli:^0.12
 vendor/bin/atoms --help
 ```
 
+For a Rust project, `cargo install --locked atoms-packager` installs a native `atoms` executable. It builds, validates and runs Rust Atoms without PHP or Composer. Compile the guest Wasm with Cargo first. In a PHP or mixed project the native executable delegates to this Composer package.
+
 Start with the [installation guide](https://docs.atomsphp.dev/getting-started/install/).
 
 ## Development and support
