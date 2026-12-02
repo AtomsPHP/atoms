@@ -5,7 +5,7 @@ use std::{fs, os::unix::fs::PermissionsExt, process::Command};
 #[test]
 fn forwarded_command_uses_the_caller_environment_before_laravel_reads_dotenv() {
     let dir = tempfile::tempdir().unwrap();
-    let tool = dir.path().join("capture-cli");
+    let tool = dir.path().join("atoms");
     fs::write(
         &tool,
         r#"#!/bin/sh
@@ -23,15 +23,20 @@ printf '%s\n' "$@" > "$CAPTURE_PATH"
         "DOTENV_ONLY=dotenv-only-test\nCALLER_MARKER=from-file\nATOMS_SHARED_SECRET=dotenv-test-secret\nATOMS_CLI_BIN=missing-tool\nCLOUDFLARE_API_TOKEN=dotenv-test-value\n").unwrap();
     let capture = dir.path().join("arguments");
     for command in ["deploy", "dev", "status", "rollback"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_atoms-example"))
-            .current_dir(dir.path())
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_atoms-example"));
+        // Exercise both the installed binary on PATH and an explicit override.
+        cli.current_dir(dir.path())
             .env_clear()
-            .env("PATH", "/usr/bin:/bin")
+            .env("PATH", dir.path())
             .env("HOME", dir.path())
-            .env("ATOMS_CLI_BIN", &tool)
             .env("CAPTURE_PATH", &capture)
             .env("CALLER_MARKER", "from caller")
-            .env("CLOUDFLARE_API_TOKEN", "caller test value")
+            .env("CLOUDFLARE_API_TOKEN", "caller test value");
+        if command == "rollback" {
+            cli.env("ATOMS_CLI_BIN", &tool)
+                .env("PATH", dir.path().join("missing-bin"));
+        }
+        let output = cli
             .args([
                 &format!("atoms:{command}"),
                 "--env",

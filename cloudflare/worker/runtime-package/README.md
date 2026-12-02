@@ -4,6 +4,8 @@ The Cloudflare runtime for Atoms. It scaffolds a deployable Worker directory
 into your application — a directory you **commit** — without embedding a copy
 of PHP/WebAssembly in this package.
 
+For a Rust-only Worker, run `atoms-runtime-cloudflare init atoms-worker --rust` and then `npm ci --prefix atoms-worker`. This profile includes the Rust Wasm host and the pinned Wrangler. Upgrades retain the profile recorded in `atoms-runtime.json`. To switch an existing Rust-only deployment to this smaller installation, run `atoms-runtime-cloudflare upgrade atoms-worker --rust` and repeat `npm ci --prefix atoms-worker`. Use the default profile for a Worker that serves PHP Atoms.
+
 ## Scaffold it once
 
 ```sh

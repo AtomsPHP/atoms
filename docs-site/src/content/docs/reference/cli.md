@@ -3,7 +3,7 @@ title: CLI reference
 description: The atoms commands for project setup, validation, builds, local development, and Cloudflare operation.
 ---
 
-Run the project-local executable as `vendor/bin/atoms`. Every command accepts `--root` to select the application root.
+For Rust projects, install `atoms` with `cargo install --locked atoms-packager`. PHP projects can use Composer’s project-local `vendor/bin/atoms`. Both accept `--root` to select the application root.
 
 | Command | Purpose |
 |---|---|
@@ -92,25 +92,25 @@ After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to reb
 
 ## Rust packager (`atoms-packager`)
 
-The Atoms CLI uses its PHP builder for PHP Atoms and the installed `atoms-packager` for Rust Atoms. Install the Rust packager with `cargo install --locked atoms-packager` and compile your guest for `wasm32-unknown-unknown` before building.
+Install the native `atoms` executable with `cargo install --locked atoms-packager`. In Rust projects it directly packages the compiled guest and invokes Wrangler for Worker operations. The Rust Worker scaffold (`atoms-runtime-cloudflare init atoms-worker --rust`) installs the Wrangler dependencies without PHP-Wasm. In PHP and mixed projects, the executable forwards to the project's `vendor/bin/atoms`.
 
 `build` and `validate` work from a Rust Atom crate or a subdirectory. At an application root, `paths.atoms` in `atoms.json` selects the sources. It can point to one Rust crate or a directory of PHP Atoms and Rust guest crates. Each Rust crate directly under that directory has its own `Cargo.toml` and `atom.json`. A Rust host can use PHP Atoms with the same layout as a PHP host.
 
 The CLI looks for compiled modules in `target/wasm32-unknown-unknown/release` in the crate or enclosing workspace. It honors `CARGO_TARGET_DIR`. When there are several modules, the embedded descriptor identifies candidates and the native packager checks the selected module. For custom layouts or ambiguous outputs, use `atoms build --root path/to/crate --wasm path/to/module.wasm`.
 
 ```bash
-vendor/bin/atoms validate
-vendor/bin/atoms build
-vendor/bin/atoms dev --env staging
-vendor/bin/atoms deploy --env production --dry-run
+atoms validate
+atoms build
+atoms dev --env staging
+atoms deploy --env production --dry-run
 ```
 
 Each Rust crate produces `.atoms/build/<crate-directory>.atmr`. To use saved artifacts, pass them explicitly to `validate`, `stage`, `dev`, or `deploy`. In this example the crate directory is named `counter`.
 
 ```bash
-vendor/bin/atoms validate .atoms/build/counter.atmr
-vendor/bin/atoms stage .atoms/build/counter.atmr --worker atoms-worker
-vendor/bin/atoms deploy --env production --rust-bundle .atoms/build/counter.atmr
+atoms validate .atoms/build/counter.atmr
+atoms stage .atoms/build/counter.atmr --worker atoms-worker
+atoms deploy --env production --rust-bundle .atoms/build/counter.atmr
 ```
 
 ## Secrets

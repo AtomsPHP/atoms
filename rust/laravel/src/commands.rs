@@ -17,7 +17,7 @@ impl CallerEnv {
     }
 
     fn forward(&self, subcommand: &str, args: Vec<OsString>) -> io::Result<()> {
-        let default_bin = PathBuf::from("vendor/bin/atoms");
+        let default_bin = PathBuf::from("atoms");
         let bin = self
             .0
             .get(std::ffi::OsStr::new("ATOMS_CLI_BIN"))

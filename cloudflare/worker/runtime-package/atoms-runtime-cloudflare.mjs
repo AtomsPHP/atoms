@@ -31,7 +31,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const templateRoot = join(packageRoot, 'template');
 
 /** The stamp file at the root of every scaffolded directory. */
 const RUNTIME_STAMP = 'atoms-runtime.json';
@@ -43,8 +42,8 @@ const RUNTIME_STAMP = 'atoms-runtime.json';
 const TEMPLATE_RENAMES = { gitignore: '.gitignore' };
 
 function usage() {
-	console.error('Usage: atoms-runtime-cloudflare init <target-directory>');
-	console.error('       atoms-runtime-cloudflare upgrade <target-directory>');
+	console.error('Usage: atoms-runtime-cloudflare init <target-directory> [--rust]');
+	console.error('       atoms-runtime-cloudflare upgrade <target-directory> [--rust]');
 }
 
 function filesUnder(root, prefix = '') {
@@ -74,7 +73,7 @@ function readStamp(directory, describe) {
 }
 
 /** The template as a map of scaffolded path → template file. */
-function templateFiles() {
+function templateFiles(templateRoot) {
 	const files = new Map();
 	for (const file of filesUnder(templateRoot)) {
 		files.set(TEMPLATE_RENAMES[file] ?? file, join(templateRoot, file));
@@ -92,7 +91,7 @@ function copyInto(target, relative, source) {
 // init
 // ---------------------------------------------------------------------------
 
-function scaffold(targetArg) {
+function scaffold(targetArg, templateRoot) {
 	const target = resolve(targetArg);
 	const targetExists = existsSync(target);
 	if (targetExists) {
@@ -111,7 +110,7 @@ function scaffold(targetArg) {
 	const staging = mkdtempSync(join(dirname(target), '.atoms-runtime-'));
 
 	try {
-		for (const [destination, source] of templateFiles()) {
+		for (const [destination, source] of templateFiles(templateRoot)) {
 			const output = join(staging, destination);
 			mkdirSync(dirname(output), { recursive: true });
 			copyFileSync(source, output, constants.COPYFILE_EXCL);
@@ -144,7 +143,7 @@ function scaffold(targetArg) {
  * so an upgrade that fails part-way leaves the old version in place and the
  * CLI still refusing to deploy the half-moved tree.
  */
-function upgrade(targetArg) {
+function upgrade(targetArg, rust) {
 	const target = resolve(targetArg);
 	if (!existsSync(target) || !lstatSync(target).isDirectory()) {
 		throw new Error(`atoms: upgrade target is not a directory: ${target}`);
@@ -160,8 +159,9 @@ function upgrade(targetArg) {
 		);
 	}
 
+	const templateRoot = join(packageRoot, (rust || previous.profile === 'rust') ? 'rust-template' : 'template');
 	const next = readStamp(templateRoot, 'the template stamp');
-	const template = templateFiles();
+	const template = templateFiles(templateRoot);
 	const written = [];
 	const removed = [];
 	const leftAlone = [];
@@ -234,14 +234,15 @@ function pruneEmptyDirectories(root, dir) {
 // ---------------------------------------------------------------------------
 
 const [command, target, ...extra] = process.argv.slice(2);
-if (!['init', 'upgrade'].includes(command) || !target || extra.length !== 0) {
+const rust = extra.length === 1 && extra[0] === '--rust';
+if (!['init', 'upgrade'].includes(command) || !target || (extra.length !== 0 && !rust)) {
 	usage();
 	process.exit(2);
 }
 
 try {
-	if (command === 'init') scaffold(target);
-	else upgrade(target);
+	if (command === 'init') scaffold(target, join(packageRoot, rust ? 'rust-template' : 'template'));
+	else upgrade(target, rust);
 } catch (error) {
 	console.error(error instanceof Error ? error.message : String(error));
 	process.exit(1);

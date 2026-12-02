@@ -3,7 +3,7 @@ title: Laravel for Rust quickstart
 description: Call PHP or Rust Atoms, receive signed callbacks, mint WebSocket tickets, and run deployment commands from a Laravel for Rust application.
 ---
 
-This guide adds a counter endpoint to a Laravel for Rust application. The route calls a PHP Atom that stores the count for each ID in SQLite. The same client can call [Rust-authored Atoms](/guides/rust-atoms/).
+This guide adds a counter endpoint to a Laravel for Rust application. The route calls a Rust Atom that stores the count for each ID in SQLite.
 
 ## Prerequisites and installation
 
@@ -14,15 +14,21 @@ laravel new --rust atoms-demo
 cd atoms-demo
 ```
 
-Install the [Atoms CLI prerequisites](/getting-started/install/#requirements), then add the adapter and CLI from the application root. Atoms 0.12.1 requires `laravel-rust` 0.1.1, so Cargo may downgrade the framework when you add the adapter. Keep the starter's existing `laravel-rust` dependency and features.
+Install the Rust Wasm target, Node.js and npm. Add the adapter and native CLI from the application root. Atoms 0.12.1 requires `laravel-rust` 0.1.1, so Cargo may downgrade the framework when you add the adapter. Keep the starter's existing `laravel-rust` dependency and features.
 
 ```bash
 cargo add atoms-laravel
-composer require --dev atoms/cli
-vendor/bin/atoms init
+cargo install --locked atoms-packager
+rustup target add wasm32-unknown-unknown
+atoms init --path guests
 ```
 
-Run the Worker scaffold command printed by `atoms init`, then run `npm ci` in `atoms-worker/`. Return to the application root for the remaining steps. [Initialize the project](/getting-started/install/#initialize-the-project)
+Use the matching Worker package release to scaffold the Rust runtime. The generated lockfile pins Wrangler.
+
+```bash
+npm exec --package="@atomsphp/runtime-cloudflare@$(atoms --version | cut -d' ' -f2)" -- atoms-runtime-cloudflare init atoms-worker --rust
+npm ci --prefix atoms-worker
+```
 
 ## Register the provider
 
@@ -70,32 +76,12 @@ An invalid or missing `ATOMS_SHARED_SECRET` (or invalid `ATOMS_SHARED_SECRET_PRE
 
 ## Call an Atom
 
-Create the PHP Atom and its first migration from the application root.
+Create the guest in `guests/my-counter` using the crate manifest, `atom.json`, SQL migration and handler in [Rust Atoms](/guides/rust-atoms/). Its wire type is `RustCounter`. Compile it and start the Worker from the application root.
 
 ```bash
-vendor/bin/atoms make:atom Counter --with-migration
-```
-
-Add these methods inside the generated `Counter` class.
-
-```php title="app/Atoms/Counter.php"
-public function increment(int $by): int
-{
-    $this->db()->execute('UPDATE counter SET value = value + ?', [$by]);
-    return $this->getValue();
-}
-
-public function getValue(): int
-{
-    return (int) $this->db()->query('SELECT value FROM counter')[0]['value'];
-}
-```
-
-Initialize each new counter with one row.
-
-```sql title="app/Atoms/Counter/migrations/001_initial.sql"
-CREATE TABLE counter (value INTEGER NOT NULL);
-INSERT INTO counter (value) VALUES (0);
+cargo build --manifest-path guests/my-counter/Cargo.toml --release --target wasm32-unknown-unknown
+atoms validate
+atoms dev --env local
 ```
 
 In `src/routes/api.rs`, add this line inside the existing `routes` function. Laravel adds the `/api` prefix to routes in this file.
@@ -116,8 +102,8 @@ async fn increment_and_read(
         headers.get("traceparent").and_then(|h| h.to_str().ok()),
     );
 
-    let after: i64 = client.call("Counter", &id, "increment", [by]).await?;
-    let value: i64 = client.call("Counter", &id, "getValue", [] as [i64; 0]).await?;
+    let after: i64 = client.call("RustCounter", &id, "increment", [by]).await?;
+    let value: i64 = client.call("RustCounter", &id, "getValue", [] as [i64; 0]).await?;
 
     Ok(Json(json!({ "increment": after, "value": value })))
 }
@@ -127,9 +113,9 @@ async fn increment_and_read(
 - **Trace propagation:** `with_traceparent(...)` returns a lightweight per-request client handle carrying the inbound `traceparent` header.
 - **Route segments:** `atom_type`, `id`, and `method` must be non-empty. Slashes and Unicode characters in IDs are percent-encoded per segment; literal `.` and `..` segments are rejected before the HTTP transport can normalize them.
 - **Exact integers and dates:** `atoms-wire` tags nested signed 64-bit integers outside the JavaScript safe range at the invoke boundary. Annotate `time::OffsetDateTime` fields with `#[serde(with = "atoms_wire::date")]` to exchange PHP-compatible RFC 3339 strings with six fractional digits (sub-microsecond precision and sub-minute UTC offsets are rejected).
-- **Destroying an Atom:** call `client.destroy("Counter", &id).await?`. It sends a single `DELETE` request with no automatic retries and returns `true` if an existing instance was removed or `false` if it was already absent. See [Destroying an Atom](/concepts/lifecycle/#destroying-an-atom).
+- **Destroying an Atom:** call `client.destroy("RustCounter", &id).await?`. It sends a single `DELETE` request with no automatic retries and returns `true` if an existing instance was removed or `false` if it was already absent. See [Destroying an Atom](/concepts/lifecycle/#destroying-an-atom).
 
-To call a Rust Atom, pass its wire type (for example, `"RustCounter"`) in place of `"Counter"`. To give handlers typed methods such as `increment(by)` and `get_value()`, wrap `Client::call` in an application type; the [example application's `Counter`](https://github.com/AtomsPHP/atoms/blob/main/rust/example/src/counter.rs) shows how to do this for both PHP `Counter` and `RustCounter`.
+To give handlers typed methods such as `increment(by)` and `get_value()`, wrap `Client::call` in an application type; the [example application's `Counter`](https://github.com/AtomsPHP/atoms/blob/main/rust/example/src/counter.rs) shows how to do this for both PHP `Counter` and `RustCounter`.
 
 ## Test and run locally
 
@@ -237,7 +223,7 @@ Timestamp freshness and retention follow the same rules as the PHP adapters (see
 - `atoms:status`
 - `atoms:rollback`
 
-Each wrapper forwards its arguments to `vendor/bin/atoms` (or the path in `ATOMS_CLI_BIN`) using the environment captured by `CallerEnv::capture()` before Laravel loads `.env`. Set `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, or overrides in your shell, CI environment, or `.env.atoms.<environment>` just as in the PHP workflow. See [Environments](/guides/environments/#framework-commands) and [Deploy](/guides/deploy/).
+Each wrapper forwards its arguments to the native `atoms` executable on `PATH` (or the path in `ATOMS_CLI_BIN`) using the environment captured by `CallerEnv::capture()` before Laravel loads `.env`. Set `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, or overrides in your shell, CI environment, or `.env.atoms.<environment>` just as in the PHP workflow. See [Environments](/guides/environments/#framework-commands) and [Deploy](/guides/deploy/).
 
 ## Next
 
