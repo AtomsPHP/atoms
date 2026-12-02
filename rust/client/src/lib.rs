@@ -238,12 +238,8 @@ impl Client {
     ) -> Result<bool, Error> {
         if !keys::is_lower_hex(grant_id, 32) {
             return Err(Error::catalog(
-                "ATOMS-E068",
-                &[
-                    ("type", atom_type),
-                    ("id", id),
-                    ("reason", "Invalid grant ID"),
-                ],
+                "ATOMS-E069",
+                &[("type", atom_type), ("id", id)],
             ));
         }
         let mut url = format!(

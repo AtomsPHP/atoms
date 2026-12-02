@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash, createHmac, hkdfSync } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { loadConfig } from '../src/config.js';
+import { verifyTicket } from '../src/tickets.js';
 
 registerHooks({
 	resolve(specifier, context, next) {
@@ -49,7 +51,7 @@ async function request(ticket, overrides = {}) {
 			fetch(req) { internal = req; return new Response(null, { status: 204 }); },
 		}; } },
 	});
-	return { status: response.status, addressed, internal };
+	return { status: response.status, addressed, internal, response };
 }
 
 for (const [version, payload] of [['v2', admit], ['r1', resume]]) {
@@ -86,7 +88,42 @@ for (const [version, payload] of [['v2', admit], ['r1', resume]]) {
 		assert.equal((await request(ticket, { env: { ATOMS_SHARED_SECRET_PREVIOUS: previous.toString('base64') } })).status, 204);
 		assert.equal((await request(ticket)).addressed, 0);
 	});
+
+	test(version + ' reports expiry only for a well-formed credential from the bound browser', async () => {
+		const expired = { ...payload, exp: now - 1 };
+		if (version === 'v2') expired.iat = now - 2000;
+		const ticket = sign(version, expired);
+		const malformed = version === 'v2' ? { ...expired, iat: expired.exp } : { ...expired, claims: null };
+		for (const [credential, overrides, code] of [
+			[ticket, {}, 'ticket_expired'],
+			[ticket, { env: { ATOMS_WS_RESUME_ORIGIN: '' } }, 'ticket_invalid'],
+			[ticket, { headers: { ...headers, Origin: 'https://other.test' } }, 'ticket_invalid'],
+			[ticket, { headers: { Upgrade: 'websocket', Origin: origin } }, 'ticket_invalid'],
+			[ticket, { headers: { ...headers, Cookie: '__Host-atoms-resume=' + 'ff'.repeat(32) } }, 'ticket_invalid'],
+			[sign(version, malformed), {}, 'ticket_invalid'],
+		]) {
+			const result = await request(credential, overrides);
+			assert.equal(result.status, 401);
+			assert.equal((await result.response.json()).error.code, code);
+			assert.equal(result.addressed, 0);
+		}
+	});
 }
+
+test('issuer clock tolerance applies to v2 issuance only, including the boundary', async () => {
+	const verify = (version, payload, at, config) =>
+		verifyTicket(config, sign(version, payload), 'Room', 'room', at, new Headers(headers));
+	for (const [overrides, maxLead] of [[{}, 1000], [{ ATOMS_WS_RESUME_CLOCK_SKEW_MS: '75' }, 75],
+		[{ ATOMS_WS_RESUME_CLOCK_SKEW_MS: '0' }, 0]]) {
+		const config = loadConfig({ ...env, ...overrides });
+		await verify('v2', { ...admit, iat: now + maxLead }, now, config);
+		await assert.rejects(verify('v2', { ...admit, iat: now + maxLead + 1 }, now, config), { code: 'ticket_invalid' });
+		for (const [version, payload] of [['v1', admit], ['v2', admit], ['r1', resume]]) {
+			await verify(version, payload, payload.exp - 1, config);
+			await assert.rejects(verify(version, payload, payload.exp, config), { code: 'ticket_expired' });
+		}
+	}
+});
 
 test('only host-verified grant data is forwarded on admission, with claims separate from params', async () => {
 	const result = await request(sign('v2', admit), { params: { user: 'browser', channels: 'lobby' },

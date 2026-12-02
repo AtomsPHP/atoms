@@ -710,6 +710,21 @@ final class AtomsClientTest extends TestCase
         self::assertSame(self::BEARER, $this->http->requests[0]->getHeaderLine('Authorization'));
     }
 
+    public function testInvalidGrantIdReportsTheRevocationFixBeforeSending(): void
+    {
+        $client = $this->client();
+        $invalid = 'incorrect-grant-value';
+        try {
+            $client->revokeGrant(GameRoom::class, 'room', $invalid);
+            self::fail('expected an invalid grant ID');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('ATOMS-E069: Cannot revoke the WebSocket grant for GameRoom/room', $e->getMessage());
+            self::assertStringContainsString('Fix: Pass the 32-character lowercase hexadecimal grant ID', $e->getMessage());
+            self::assertStringNotContainsString($invalid, $e->getMessage());
+        }
+        self::assertCount(0, $this->http->requests);
+    }
+
     public function testRevocationTransportFailureOmitsGrantAndUnderlyingRequest(): void
     {
         $grant = '000102030405060708090a0b0c0d0e0f';

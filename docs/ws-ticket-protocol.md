@@ -124,9 +124,8 @@ environment variable that survives; see "What moved off the Worker" below.
 
 ## Expiry
 
-**A ticket is expired when `verifierNow >= exp`.** There is no clock skew
-allowance and no setting for one. (This is unrelated to callback timestamp
-tolerance, which is a separate mechanism and is unchanged.)
+**A ticket is expired when `verifierNow >= exp`.** Expiry is strict for every
+version. The issuer clock allowance for v2 applies only to its issuance time.
 
 A v1 ticket is **reusable until it expires**, not single-use: nothing is claimed
 or burned on connect, and the Worker holds no ticket state. The short
@@ -217,22 +216,36 @@ Send `__Host-atoms-resume=<value>; Path=/; Secure; HttpOnly; SameSite=Strict`
 without a Domain attribute. Keep the binding in the server-side login session
 and issue separate grant IDs to independently authorized tabs.
 
-Times are safe integer epoch milliseconds. The v2 issuance instant satisfies
-`0 <= iat <= now < exp <= rExp`. The r1 `exp` equals v2 `rExp`. Neither
-reconnection nor rotation advances it. Issuers sign with the current secret.
+Times are safe integer epoch milliseconds. A v2 issuer signs
+`0 <= iat < exp <= rExp`. At admission the Worker accepts an issuer clock
+ahead of its own by at most `ATOMS_WS_RESUME_CLOCK_SKEW_MS` (default 1000 ms).
+Set it to zero to reject any future `iat`. A greater lead returns `ticket_invalid`.
+The r1 `exp` equals v2 `rExp`. Neither reconnection nor rotation advances it.
+Issuers sign with the current secret.
 Workers verify each version with its own purpose key under the current or
 configured previous secret. Removing the previous secret prevents all future
 handshakes signed with it. An established socket remains connected until a
 close, kick, revocation or destruction.
 
-At the edge, require the configured exact browser Origin and one matching
-host cookie for both versions. The initial upgrade accepts the ordinary
-connection params and channels. A resume URL contains only `ticket`.
+At the edge, verify the credential structure, configured exact browser Origin
+and matching host cookie before reporting expiry. An expired URL presented
+without the binding returns `ticket_invalid`. A bound, otherwise valid
+credential returns `ticket_expired` at `now >= exp`. The initial upgrade accepts
+the ordinary connection params and channels. A resume URL contains only `ticket`.
 An extra query key is an `invalid_request`. Signatures authorize a request
 to the host. Only an admitted, unrevoked grant for the current incarnation
 can authorize a replacement. The initial credential is spent on the first
 admission attempt. See the runtime spec, **Same-origin resumption**, for
 admission, grace, replacement and revocation semantics.
+
+On destruction the host records a cutoff equal to the time of destruction
+plus the configured clock allowance, keeping any later cutoff already stored.
+It rejects every initial ticket issued at or before the cutoff, including an
+unused ticket from an issuer ahead by the full allowance. Keep issuer, Worker
+and Durable Object clocks synchronized within this bound. Before reducing the
+allowance, let initial tickets issued under the old clock bound expire. When
+reusing an Atom ID, issue a fresh v2 once the issuer clock is strictly past
+the cutoff. Waiting to present an earlier ticket cannot make it usable.
 
 The authorized HTTP response may return both WebSocket URLs. Keep the resume
 URL in that tab's `sessionStorage` after the initial upgrade succeeds.

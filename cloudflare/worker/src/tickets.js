@@ -130,16 +130,13 @@ async function ticketKeys(config, derive) {
  * everything here runs at the edge, before any DO is addressed, so a forged,
  * expired or mis-scoped ticket never costs an activation.
  *
- * Order: length cap; version/format; signature; payload shape; scope; expiry.
+ * Browser credentials must also pass their shape and binding checks before expiry is reported.
  * The signature is checked under the current shared secret and then, while a
  * rotation overlap is configured, under `ATOMS_SHARED_SECRET_PREVIOUS`; a
  * ticket signed under neither is `ticket_invalid`.
  *
  * Expiry is absolute and allows no clock skew: the ticket is expired the
- * moment this Worker's clock reaches `exp`. There is no skew setting to widen
- * it. The issuer chooses the lifetime and has the same wall clock available;
- * a tolerance here would only have blurred the one property the ticket
- * actually promises.
+ * moment this Worker's clock reaches `exp`. The v2 issuer clock allowance applies only to `iat`.
  *
  * @param {import('./config.js').AtomsConfig} config
  * @param {string} raw the `?ticket=` value
@@ -210,9 +207,7 @@ export async function verifyTicket(config, raw, type, id, nowMs, headers) {
 		);
 	}
 
-	if (nowMs >= payload.exp) {
-		throw new AtomsError('ticket_expired', 'the ticket has expired; issue a fresh one');
-	}
+	if (version === 'v1') checkExpiry(payload.exp, nowMs);
 
 	// Claims: a flat string map, copied onto a null prototype so a forged
 	// payload's `__proto__` key (legal JSON, and JSON.parse writes it as an
@@ -236,26 +231,32 @@ export async function verifyTicket(config, raw, type, id, nowMs, headers) {
 	const verified = { claims, jti: payload.jti, exp: payload.exp };
 	if (version === 'v1') return verified;
 
-	if (!Number.isSafeInteger(payload.exp) || !/^[0-9a-f]{32}$/.test(payload.jti) ||
+	if (!Number.isSafeInteger(payload.exp) || payload.exp <= 0 || !/^[0-9a-f]{32}$/.test(payload.jti) ||
 		typeof payload.b !== 'string' || !/^[0-9a-f]{64}$/.test(payload.b)) {
 		throw new AtomsError('ticket_invalid', 'the browser credential is malformed');
 	}
-	await verifyBrowserBinding(headers, config.wsResumeOrigin, payload.b);
 	const common = { id: payload.jti, binding: payload.b, claims };
-
+	/** @type {VerifiedGrant} */
+	let grant;
 	if (version === 'r1') {
 		if (rawClaims !== undefined) throw new AtomsError('ticket_invalid', 'a resume credential cannot carry claims');
-		return { ...verified, grant: { ...common, mode: 'resume', expiresAt: payload.exp } };
+		grant = { ...common, mode: 'resume', expiresAt: payload.exp };
+	} else {
+		if (rawClaims == null || !Number.isSafeInteger(payload.iat) || payload.iat < 0 ||
+			payload.iat - nowMs > config.wsResumeClockSkewMs || payload.iat >= payload.exp ||
+			!Number.isSafeInteger(payload.rExp) || payload.rExp < payload.exp) {
+			throw new AtomsError('ticket_invalid', 'the admission credential is malformed');
+		}
+		grant = { ...common, mode: 'admit', expiresAt: payload.rExp, issuedAt: payload.iat, admitExpiresAt: payload.exp };
 	}
-	if (rawClaims == null || !Number.isSafeInteger(payload.iat) || payload.iat < 0 ||
-		payload.iat > nowMs || payload.iat >= payload.exp || !Number.isSafeInteger(payload.rExp) ||
-		payload.rExp < payload.exp) {
-		throw new AtomsError('ticket_invalid', 'the admission credential is malformed');
-	}
-	return {
-		...verified,
-		grant: { ...common, mode: 'admit', expiresAt: payload.rExp, issuedAt: payload.iat, admitExpiresAt: payload.exp },
-	};
+	await verifyBrowserBinding(headers, config.wsResumeOrigin, payload.b);
+	checkExpiry(payload.exp, nowMs);
+	return { ...verified, grant };
+}
+
+/** @param {number} exp @param {number} nowMs */
+function checkExpiry(exp, nowMs) {
+	if (nowMs >= exp) throw new AtomsError('ticket_expired', 'the ticket has expired; issue a fresh one');
 }
 
 /** @param {Headers} headers @param {string} allowedOrigin @param {string} binding */

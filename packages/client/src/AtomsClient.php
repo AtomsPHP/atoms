@@ -9,13 +9,14 @@ use Atoms\Client\Exception\AtomsException;
 use Atoms\Client\Exception\AtomsRequestFailed;
 use Atoms\Client\Exception\CapacityRefused;
 use Atoms\Client\Exception\InvalidRequest;
-use Atoms\Client\Exception\InvalidTicketClaims;
 use Atoms\Client\Exception\PlatformUnavailable;
 use Atoms\Client\Exception\RemoteAtomException;
 use Atoms\Client\Exception\TurnDeadlineExceeded;
 use Atoms\Client\Internal\ErrorFrame;
 use Atoms\Client\Manifest\Manifest;
 use Atoms\Client\Manifest\ManifestLoader;
+use Atoms\Errors\ErrorCatalog;
+use Atoms\Errors\ErrorCode;
 use Atoms\Serialization\Serializer;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Client\NetworkExceptionInterface;
@@ -298,7 +299,10 @@ final class AtomsClient
     ): bool {
         $wireType = self::wireType($type);
         if (preg_match('/\A[0-9a-f]{32}\z/', $grantId) !== 1) {
-            throw new InvalidTicketClaims($wireType, $id, 'invalid grant ID');
+            throw new \InvalidArgumentException(ErrorCatalog::format(ErrorCode::InvalidWebSocketGrantId, [
+                'type' => $wireType,
+                'id' => $id,
+            ]));
         }
 
         $uri = sprintf(

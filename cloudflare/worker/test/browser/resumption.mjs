@@ -24,6 +24,7 @@ const bearer = Buffer.from(hkdfSync('sha256', root, '', 'atoms/bearer/v1', 32)).
 const evictionWait = Number(process.env.ATOMS_EVICTION_WAIT_MS ?? 12500);
 const grace = evictionWait + 20000;
 const primaryTicketTtl = 10000;
+const clockSkew = 1000;
 const sessions = new Map();
 const grants = new Map();
 const mints = new Map();
@@ -246,16 +247,27 @@ async function exercise(type) {
         const destroyed = await openPage(context, issuePath(type, 'destroy'));
         await welcome(destroyed);
         const old = grants.get(type + '/destroy');
+        const unspent = await context.request.post(appOrigin + '/mint?type=' + type + '&id=destroy');
+        assert.equal(unspent.status(), 200);
+        const pendingAtDestroy = await unspent.json();
         await request('/atoms/' + type + '/destroy', 'DELETE');
+        const deletedAt = Date.now();
         await closed(destroyed);
         await refused(destroyed, old.initial);
+        await refused(destroyed, pendingAtDestroy.initial);
         await refused(destroyed, old.replacement);
         const empty = (await request('/debug/' + type + '/destroy/info')).info;
         assert.equal(empty.storage.exists, false);
         await request('/invoke/' + type + '/destroy/' + (type === 'Room' ? 'stats' : 'getValue'), 'POST', []);
         await refused(destroyed, old.initial);
+        await refused(destroyed, pendingAtDestroy.initial);
         assert.ok(Date.now() < old.expiresAt, 'destroyed initial credential still within its TTL');
         await refused(destroyed, old.replacement);
+        await delay(Math.max(0, deletedAt + clockSkew + 1 - Date.now()));
+        const recreated = await openPage(context, issuePath(type, 'destroy'));
+        const fresh = await welcome(recreated);
+        assert.ok(fresh.params.player === 'alice', 'fresh grant after destruction');
+        assert.equal(fresh.state, 0);
         console.log(JSON.stringify({type, browser:browser.version(), initialConnection:first.conn, refreshedConnection:after.conn,
             constructions:[before.constructions,woken.constructions], refreshMintRequests,
             restoredIdentity:after.params.player, state:after.state}));
@@ -270,7 +282,7 @@ try {
     worker = await unstable_dev(resolve(stage, 'src/index.js'), {
         config:resolve(stage,'wrangler.jsonc'), local:true, persist:false, port:0, inspectorPort:0, logLevel:'error',
         vars:{ATOMS_SHARED_SECRET:root.toString('base64'), ATOMS_BEARER_AUTH:'required', ATOMS_DEBUG_ENDPOINTS:'1',
-            ATOMS_WS_RESUME_ORIGIN:appOrigin, ATOMS_WS_RESUME_GRACE_MS:String(grace)},
+            ATOMS_WS_RESUME_ORIGIN:appOrigin, ATOMS_WS_RESUME_GRACE_MS:String(grace), ATOMS_WS_RESUME_CLOCK_SKEW_MS:String(clockSkew)},
         experimental:{watch:false, disableExperimentalWarning:true, disableDevRegistry:true},
     });
     workerOrigin = 'http://127.0.0.1:' + worker.port;

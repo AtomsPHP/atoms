@@ -746,6 +746,24 @@ Cannot issue a WebSocket ticket for {type}/{id}: {reason}.
 Claims are a flat map of string keys to string values: at most 16 entries, at most 2048 UTF-8 bytes over keys plus values, and the assembled ticket must stay under 8192 bytes. Values must be valid UTF-8. The keys "ticket" and "channels" are reserved — channel membership is fixed from the upgrade's query string, and "ticket" is the query key the ticket itself travels in. The atom type must match ^[A-Za-z_][A-Za-z0-9_]*$ and the id must not be empty. The wire format and these limits are pinned in docs/ws-ticket-protocol.md.
 
 
+<a id="atoms-e069"></a>
+
+## ATOMS-E069: Invalid WebSocket grant ID
+
+| | |
+|---|---|
+| Severity | `error` |
+| Phase | `runtime` |
+
+**Message**
+
+Cannot revoke the WebSocket grant for {type}/{id} because the grant ID is invalid.
+
+**Fix**
+
+Pass the 32-character lowercase hexadecimal grant ID returned when the resumable ticket was issued.
+
+
 <a id="atoms-e070"></a>
 
 ## ATOMS-E070: atoms.json missing or invalid

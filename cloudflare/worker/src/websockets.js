@@ -377,7 +377,9 @@ export class WebSocketHost {
 			// nothing guarantees every path here is a first close — best effort,
 			// logged, never surfaced as a guest-visible failure.
 			this.log('warning', { msg: 'atoms.ws.close_failed', conn: connId, error: errorMessage(e) });
-			if (revoked) ws.close(1008, 'Authorization revoked');
+			if (revoked) {
+				try { ws.close(1008, 'Authorization revoked'); } catch { /* transport already closed */ }
+			}
 		}
 		this.forgetSocket(connId);
 		return ok({});

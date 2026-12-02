@@ -972,10 +972,11 @@ them as plaintext `vars`.
      pattern the bearer check uses (§The shared secret), never a key
      selector — failure is `ticket_invalid` (401); payload shape
      (`ticket_invalid`); scope — payload `t`/`i` must equal the decoded path
-     `:type`/`:id` (`ticket_invalid`); expiry — refused when `now >= exp`, no
-     clock skew allowance and no setting for one → `ticket_expired` (401).
-     For v2 and r1 also verify the exact Origin and cookie binding before
-     addressing a DO. Every posture verifies a presented browser credential
+     `:type`/`:id` (`ticket_invalid`). For v2 and r1, also verify the
+     version-specific payload fields, exact Origin and cookie binding
+     (`ticket_invalid`) before reporting expiry. For every version, expiry is
+     strict: `now >= exp` returns `ticket_expired` (401).
+     Every posture verifies a presented browser credential
      when a trusted server bearer has not already authenticated it. A repeated `ticket`
      key: last occurrence wins, matching the param map's repeat rule.
   4. `Upgrade: websocket` header present, else `invalid_request`.
@@ -1332,8 +1333,13 @@ immediate logout, including those whose initial upgrades have not arrived.
 Authenticated revocation works while the browser origin setting is disabled.
 
 Destruction removes the grants, guest data and sockets. On an opt-in Atom it
-retains a single host-owned destruction timestamp. An initial ticket with a signed `iat`
-at or before that instant cannot enroll on a recreated Atom. This timestamp
+retains a single host-owned cutoff for the signed v2 issuance time. It advances
+the cutoff to at least the destruction time plus `ATOMS_WS_RESUME_CLOCK_SKEW_MS`
+(default 1000 ms), the maximum supported lead of an issuer clock over the host clock. The edge
+accepts a v2 `iat` up to that far ahead. On same-ID reuse, the DO requires
+`iat` strictly greater than its stored cutoff, including after configuration
+changes. A client whose ticket falls inside that window needs a freshly issued
+ticket once its issuer's clock passes the cutoff. This timestamp
 and pending revocations do not count as a logical Atom. Legacy deletes with
 resumption disabled and no grant state retain their full storage wipe.
 

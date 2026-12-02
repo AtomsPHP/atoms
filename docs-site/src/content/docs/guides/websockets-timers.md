@@ -97,14 +97,17 @@ Exclude Cookie, Set-Cookie and internal request headers from request logs.
 "observability": { "enabled": true, "redact_query_string": true }
 ```
 
-Create a binding once when the user signs in and retain it in their server-side
-session. Send its dedicated host-only cookie with the login response. Reuse the
-session value across tabs. Rotate it when the login changes. In Laravel, exempt
-`__Host-atoms-resume` from cookie encryption so the Worker receives its raw value.
+The ticket endpoint reads the binding from the authenticated server-side
+session. On the first request, including from a session created before rollout,
+it generates and saves the binding. Send the same host-only cookie in each
+ticket response so a browser that lost the cookie receives it again. Rotate
+the binding when the login changes. In Laravel, exempt `__Host-atoms-resume`
+from cookie encryption so the Worker receives its raw value.
 
-The application's authorized ticket endpoint issues a distinct grant for each
-connection. Record the Atom, grant ID and initial ticket expiry against the
-login before returning the two URLs. Mark the response `Cache-Control: no-store`.
+Issue a separate grant per connection. Record the Atom, grant ID and initial
+ticket expiry against the login. Serialize the session read and save across
+concurrent ticket requests so tabs share a binding and every grant is recorded.
+Mark the response `Cache-Control: no-store`.
 The examples give the browser one minute to connect and a fixed one-hour window
 in which to resume. Use claims for every identity or permission the guest
 trusts. Query parameters and requested channels are browser input and may
@@ -115,17 +118,15 @@ need authorization in the guest's connect handler.
 ```php
 use Atoms\Client\Tickets\ResumeCookie;
 
-// During login, after session_start().
-$cookie = ResumeCookie::forSession(null);
+// Inside the authorized ticket endpoint, with the PHP session open.
+$cookie = ResumeCookie::forSession($_SESSION['atoms_binding'] ?? null);
 $_SESSION['atoms_binding'] = $cookie->value();
-header('Set-Cookie: ' . $cookie->setCookieHeader(), false);
-
-// In the ticket endpoint, after checking this user's access to $roomId.
-$cookie = ResumeCookie::forSession($_SESSION['atoms_binding']);
 $grant = $issuer->issueResumable('GameRoom', $roomId, $cookie, 3_600_000,
     ['client_id' => (string) $userId], ttlMs: 60_000);
 $_SESSION['atoms_grants'][$grant->grantId] = [$roomId, $grant->expiresAtMs];
+session_write_close();
 $path = '/ws/GameRoom/' . rawurlencode($roomId);
+header('Set-Cookie: ' . $cookie->setCookieHeader(), false);
 header('Cache-Control: no-store');
 header('Content-Type: application/json');
 echo json_encode([
@@ -134,28 +135,38 @@ echo json_encode([
 ], JSON_THROW_ON_ERROR);
 ```
 
-**Rust** (application-side, with an `atoms_laravel::Client`)
+Laravel controllers can inject `Atoms\Client\Tickets\TicketIssuer` for issuance
+and `Atoms\Client\AtomsClient` for revocation. `Atoms::fake()` intercepts
+facade calls. To test a controller that injects the client, bind an in-memory
+`Psr\Http\Client\ClientInterface` before resolving the controller.
+
+**Rust** (application-side, with an `atoms_laravel::Client` and a server-side session)
 
 ```rust
 use atoms_laravel::ResumeCookie;
+use laravel::http::{HeaderMap, Json};
+use serde_json::json;
 use std::collections::BTreeMap;
 
-// During login, save cookie.value() in the session and send this Set-Cookie header.
-let cookie = ResumeCookie::for_session(None);
-let set_cookie = cookie.set_cookie_header();
-
-// In the authorized endpoint, load the saved binding for this login.
-let cookie = ResumeCookie::for_session(Some(&saved_binding));
+// Inside the authorized ticket endpoint, with the session locked for this request.
+let saved_binding = session.get::<String>("atoms_binding");
+let cookie = ResumeCookie::for_session(saved_binding.as_deref());
+session.put("atoms_binding", cookie.value());
 let claims = BTreeMap::from([("client_id".to_owned(), user_id.to_string())]);
 let grant = client.keys.resumable_ticket("GameRoom", &room_id, &cookie, &claims,
     60_000, 3_600_000)?;
 let initial = client.ws_url("GameRoom", &room_id, &[("ticket", &grant.ticket), ("channels", "lobby")])?;
 let resume = client.ws_url("GameRoom", &room_id, &[("ticket", &grant.resume)])?;
+session.put(&format!("atoms_grants.{}", grant.grant_id), (&room_id, grant.expires_at));
+
+let mut headers = HeaderMap::new();
+headers.append("set-cookie", cookie.set_cookie_header().parse()?);
+headers.insert("cache-control", "no-store".parse()?);
+Ok((headers, Json(json!({ "initial": initial, "resume": resume }))))
 ```
 
 Configure the URL builder with the public app origin when returning absolute
-URLs. Keep `grant.grant_id` and `grant.expires_at` with the login. Return
-`initial` and `resume` to the browser. A resume URL takes only the `ticket`
+URLs. A resume URL takes only the `ticket`
 query key. The host restores the original claims, browser parameters and
 accepted channels.
 

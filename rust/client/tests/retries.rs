@@ -70,6 +70,33 @@ async fn a_remote_exception_in_a_success_envelope_is_typed_by_its_wire_code() {
 }
 
 #[tokio::test]
+async fn invalid_grant_id_reports_the_revocation_fix_before_sending() {
+    let keys = Keys::from_base64("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=").unwrap();
+    let client = Client::new(
+        "https://atoms.example",
+        keys,
+        Arc::new(Fake(Mutex::default())),
+    )
+    .unwrap();
+    let error = client
+        .revoke_grant("Room", "room", "incorrect-grant-value", None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "ATOMS-E069");
+    assert!(
+        error
+            .message
+            .contains("Cannot revoke the WebSocket grant for Room/room")
+    );
+    assert!(
+        error
+            .message
+            .contains("Fix: Pass the 32-character lowercase hexadecimal grant ID")
+    );
+    assert!(!error.message.contains("incorrect-grant-value"));
+}
+
+#[tokio::test]
 async fn revoke_grant_uses_server_bearer_and_encodes_initial_expiry() {
     struct RevokeTransport;
     #[async_trait]

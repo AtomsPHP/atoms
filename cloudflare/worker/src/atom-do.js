@@ -353,7 +353,11 @@ export class AtomDurableObject extends DurableObject {
 						if (grant) {
 							this.grants.revoke(grant.id, null, now());
 							this.closeGrantSocket(oldConn, 'Authorization revoked');
-							server.serializeAttachment(buildRetiredAttachment(connId));
+							try {
+								server.serializeAttachment(buildRetiredAttachment(connId));
+							} catch {
+								// Its persisted grant already denies application traffic.
+							}
 						}
 						try {
 							server.close(1011, 'atoms: onConnect failed to run');

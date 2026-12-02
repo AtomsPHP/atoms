@@ -84,8 +84,9 @@ export class WebSocketGrants {
 			return { revoked: true, conn: null };
 		}
 		if (!row.scope) return { revoked: false, conn: null };
+		const hadAuthority = row.grace_until === null || now < row.grace_until;
 		this.sql.exec(`UPDATE ${GRANTS_TABLE} SET scope = NULL, conn = NULL, grace_until = NULL WHERE id = ?`, id);
-		return { revoked: true, conn: row.conn };
+		return { revoked: hadAuthority, conn: hadAuthority ? row.conn : null };
 	}
 
 	isActiveConnection(connId) {
@@ -110,13 +111,18 @@ export class WebSocketGrants {
 
 	destructionCutoff() {
 		if (!this.bridge.tableExists(WS_EPOCH_TABLE)) return null;
-		return this.sql.exec(`SELECT destroyed_at FROM ${WS_EPOCH_TABLE}`).toArray()[0].destroyed_at;
+		const row = this.sql.exec(`SELECT destroyed_at FROM ${WS_EPOCH_TABLE} WHERE singleton = 1`).toArray()[0];
+		if (!Number.isSafeInteger(row?.destroyed_at) || row.destroyed_at < 0) {
+			throw new AtomsError('internal', 'Missing or invalid WebSocket destruction cutoff');
+		}
+		return row.destroyed_at;
 	}
 
-	/** One host timestamp per destroyed opt-in Atom. A previously minted admission ticket cannot recreate it. */
+	/** Persist the signed iat cutoff so a later configuration change cannot shorten an existing fence. */
 	writeFence(now) {
+		const cutoff = Math.min(Number.MAX_SAFE_INTEGER, now + this.config.wsResumeClockSkewMs);
 		this.sql.exec(`CREATE TABLE IF NOT EXISTS ${WS_EPOCH_TABLE} (singleton INTEGER PRIMARY KEY, destroyed_at INTEGER NOT NULL)`);
 		this.sql.exec(`INSERT INTO ${WS_EPOCH_TABLE} VALUES (1, ?)
-			ON CONFLICT(singleton) DO UPDATE SET destroyed_at = MAX(destroyed_at, excluded.destroyed_at)`, now);
+			ON CONFLICT(singleton) DO UPDATE SET destroyed_at = MAX(destroyed_at, excluded.destroyed_at)`, cutoff);
 	}
 }

@@ -452,3 +452,6 @@ ticket expiry and requires the DO construction count to increase. It checks
 the identity, state, channel, new physical connection ID and issuer request
 count. The same run covers copied URLs, admission failure, guest close,
 server-side revocation, duplicate tabs, disconnect grace and destruction.
+After destruction, both a spent and an unused initial ticket are refused
+while still inside their TTL, including after recreation of the same Atom ID.
+Both languages then connect with a fresh ticket issued past the destruction cutoff.

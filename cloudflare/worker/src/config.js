@@ -85,6 +85,7 @@ import { AtomsError } from './errors.js';
  * @property {number}   wsMaxBroadcastSockets   Fan-out cap for one broadcast() call.
  * @property {number}   wsDebugMaxConnections   Connection rows the debug endpoint will list.
  * @property {string}   wsResumeOrigin          Exact serialized public browser origin. Empty disables resumption.
+ * @property {number}   wsResumeClockSkewMs     Maximum issuer clock lead for v2 issuance and the destruction cutoff.
  * @property {number}   wsResumeGraceMs         Reconnect window after the active socket disconnects.
  * @property {number}   wsResumeMaxGrants       Per-Atom cap, including unexpired revocations.
  * @property {number}   wsTicketMaxBytes        Longest ticket string `/ws` will even look at.
@@ -171,6 +172,13 @@ function posInt(env, name, dflt) {
 		})
 	);
 	return dflt;
+}
+
+/** @param {Env} env */
+function wsResumeClockSkew(env) {
+	const fallback = 1000;
+	const ms = int(env, 'ATOMS_WS_RESUME_CLOCK_SKEW_MS', fallback);
+	return Number.isSafeInteger(ms) && ms >= 0 ? ms : fallback;
 }
 
 /**
@@ -501,6 +509,7 @@ export function loadConfig(env) {
 		// issuer's (docs/ws-ticket-protocol.md). Expiry takes no skew
 		// allowance, and there is deliberately no setting for one.
 		wsResumeOrigin: str(env, 'ATOMS_WS_RESUME_ORIGIN', ''),
+		wsResumeClockSkewMs: wsResumeClockSkew(env),
 		wsResumeGraceMs: posInt(env, 'ATOMS_WS_RESUME_GRACE_MS', 30000),
 		wsResumeMaxGrants: posInt(env, 'ATOMS_WS_RESUME_MAX_GRANTS', 256),
 		wsTicketMaxBytes: posInt(env, 'ATOMS_WS_TICKET_MAX_BYTES', 8192),
