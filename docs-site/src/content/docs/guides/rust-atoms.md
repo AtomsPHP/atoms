@@ -180,65 +180,62 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked atoms-packager
 ```
 
-Compile your Rust Atom for `wasm32-unknown-unknown`, then pack and validate the deterministic `.atmr` artifact:
+From an application whose `paths.atoms` points to the crate or its parent directory, compile the guest and run the same Atoms commands used for PHP.
 
 ```bash
 cargo build --locked --release -p my-counter --target wasm32-unknown-unknown
-mkdir -p .atoms
-atoms-packager pack atom.json \
-  target/wasm32-unknown-unknown/release/my_counter.wasm \
-  .atoms/my-counter.atmr
-atoms-packager validate .atoms/my-counter.atmr
+vendor/bin/atoms validate
+vendor/bin/atoms build
 ```
 
-`pack` verifies the Wasm import/export allowlists, checks that `atoms_abi()` returns `1`, confirms the embedded `atoms.descriptor` custom section matches `atom.json` byte-for-byte, validates the migration sequence, and appends a SHA-256 checksum over the entire artifact.
+The CLI calls the installed packager to check the descriptor, Wasm imports and exports, and SQL migrations. It prints the path to the resulting `.atmr` artifact. Recompile after changing Rust code or the embedded descriptor. For a custom Cargo output, pass `--wasm FILE` to `build` or `validate` and use `--root` to select the guest crate.
 
 ## Run locally and deploy
 
-Pass one `--rust-bundle` flag per `.atmr` artifact to `atoms dev` or `atoms deploy` (or through Laravel for Rust's `atoms:dev` / `atoms:deploy` wrappers):
+From the application root, `dev` and `deploy` package the configured guests and stage them in the Worker. Each command accepts the same environment options as a PHP project.
 
 ```bash
-# Run locally with a Rust-only Worker (no PHP interpreter bundled)
-vendor/bin/atoms dev --env local --rust-bundle .atoms/my-counter.atmr
+vendor/bin/atoms dev --env local
+vendor/bin/atoms deploy --env production --dry-run
+```
 
-# Check production packaging locally without Cloudflare credentials
-vendor/bin/atoms deploy --env production --rust-bundle .atoms/my-counter.atmr --dry-run
+For a release built earlier, pass one `--rust-bundle` per saved artifact. For example, a crate directory named `my-counter` produces `.atoms/build/my-counter.atmr`.
 
-# Deploy to Cloudflare
-vendor/bin/atoms deploy --env production --rust-bundle .atoms/my-counter.atmr
+```bash
+vendor/bin/atoms deploy --env production --rust-bundle .atoms/build/my-counter.atmr
 ```
 
 ### Mixed PHP and Rust Workers
 
-To serve PHP Atoms and Rust Atoms from the same Worker, build your PHP bundle first (`vendor/bin/atoms build`) and pass `--bundle` (and optional `--manifest`, defaulting to `manifest.json` beside the bundle) alongside one or more `--rust-bundle` flags:
+When `paths.atoms` contains PHP Atoms and Rust guest crate directories, `dev` and `deploy` stage both automatically. To deploy saved artifacts together, build your PHP bundle first (`vendor/bin/atoms build`) and pass `--bundle` (and optional `--manifest`, defaulting to `manifest.json` beside the bundle) alongside one or more `--rust-bundle` flags:
 
 ```bash
 vendor/bin/atoms build
 vendor/bin/atoms dev --env local \
   --bundle .atoms/build/bundle-<content-hash>.tar.gz \
   --manifest .atoms/build/manifest.json \
-  --rust-bundle .atoms/my-counter.atmr
+  --rust-bundle .atoms/build/my-counter.atmr
 ```
 
 ```bash
 vendor/bin/atoms deploy --env production \
   --bundle .atoms/build/bundle-<content-hash>.tar.gz \
   --manifest .atoms/build/manifest.json \
-  --rust-bundle .atoms/my-counter.atmr
+  --rust-bundle .atoms/build/my-counter.atmr
 ```
 
 The packager rejects duplicate Atom type names across PHP and Rust inputs and replaces `atoms-worker/src/bundle.generated.js` only after every module validates. `atoms dev --no-build` reuses the staged bundle and checks that `atoms-worker/release/rust-abi` matches the staged Rust ABI (and, for mixed bundles, that the staged PHP version matches `atoms.json`).
 
 ### Standalone staging
 
-If you manage the Worker directory directly without `atoms dev` or `atoms deploy`, `atoms-packager stage` writes content-addressed `.wasm` modules and updates `src/bundle.generated.js`:
+Use `vendor/bin/atoms stage` to write the content-addressed modules and update `src/bundle.generated.js` in an installed Worker.
 
 ```bash
 # Rust-only
-atoms-packager stage .atoms/my-counter.atmr --worker atoms-worker
+vendor/bin/atoms stage .atoms/build/my-counter.atmr --worker atoms-worker
 
 # Mixed PHP + Rust (generate the PHP bundle inside atoms-worker/src first)
-atoms-packager stage .atoms/my-counter.atmr \
+vendor/bin/atoms stage .atoms/build/my-counter.atmr \
   --worker atoms-worker \
   --php atoms-worker/src/php.generated.js
 ```

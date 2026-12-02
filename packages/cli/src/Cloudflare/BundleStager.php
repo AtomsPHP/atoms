@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Atoms\Cli\Cloudflare;
 
+use Atoms\Cli\Build\Builder;
+use Atoms\Cli\Build\BuildSources;
+use Atoms\Cli\Build\RustPackager;
+use Atoms\Cli\Config\AtomsJson;
 use Atoms\Cli\Process\ProcessRunner;
 use Atoms\Cli\Process\SymfonyProcessRunner;
 use Atoms\Errors\AtomsError;
@@ -77,6 +81,24 @@ final class BundleStager
         return $versions;
     }
 
+    /** @return array{?string, ?string, list<string>} Saved inputs for Rust-only or mixed staging. */
+    public function buildRustSources(AtomsJson $config, Builder $builder): array
+    {
+        $sources = BuildSources::configured($config);
+        if ($sources->rust === []) {
+            return [null, null, []];
+        }
+        $outDir = $config->rootDir . '/.atoms/build';
+        $packager = new RustPackager($this->runner);
+        $artifacts = [];
+        foreach ($sources->rust as $guest) {
+            $artifacts[] = $packager->build($guest, null, $outDir);
+        }
+        $php = $sources->php !== null ? $builder->build($sources->php, $outDir) : null;
+
+        return [$php?->bundlePath, $php?->manifestPath, $artifacts];
+    }
+
     /**
      * Stage a new graph under the Worker lock held by the command.
      *
@@ -84,14 +106,7 @@ final class BundleStager
      */
     public function stageRust(CloudflareTarget $target, array $artifacts, ?string $bundlePath, ?string $manifestPath): void
     {
-        $binary = $this->runner->which('atoms-packager');
-        if ($binary === null) {
-            throw new AtomsError(ErrorCode::BundleRejected, ErrorCatalog::format(ErrorCode::BundleRejected, [
-                'reason' => 'atoms-packager is missing from PATH; install the pinned Rust tooling before staging',
-            ]));
-        }
-
-        $command = [$binary, 'stage', ...$artifacts, '--worker', $target->workerDir];
+        $command = ['stage', ...$artifacts, '--worker', $target->workerDir];
         $temporary = null;
         try {
             if ($bundlePath !== null && $manifestPath !== null) {
@@ -113,14 +128,7 @@ final class BundleStager
                 $command[] = '--php';
                 $command[] = $temporary;
             }
-            $result = $this->runner->run($command, $target->workerDir, [], self::TIMEOUT_SECONDS);
-            if (!$result->ok()) {
-                $diagnostic = trim($result->stderr);
-                if (!str_starts_with($diagnostic, ErrorCode::BundleRejected->value . ':')) {
-                    $diagnostic = ErrorCatalog::format(ErrorCode::BundleRejected, ['reason' => $diagnostic]);
-                }
-                throw new AtomsError(ErrorCode::BundleRejected, $diagnostic);
-            }
+            (new RustPackager($this->runner))->run($command, $target->workerDir);
         } finally {
             if (\is_string($temporary) && is_file($temporary)) {
                 unlink($temporary);

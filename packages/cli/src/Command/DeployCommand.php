@@ -131,6 +131,9 @@ final class DeployCommand extends AbstractCommand
             // cannot replace the bundle while a dev process is using it.
             $output->writeln('  Generated config: ' . self::relativeToRoot($config->rootDir, $generated->write()));
 
+            if ($bundlePath === null && $rustArtifacts === []) {
+                [$bundlePath, $manifestPath, $rustArtifacts] = $this->stager->buildRustSources($config, $this->builder);
+            }
             if ($rustArtifacts !== []) {
                 $this->stager->stageRust($target, $rustArtifacts, $bundlePath, $manifestPath);
                 $output->writeln('  Rust guest ABI: 1');

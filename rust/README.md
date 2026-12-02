@@ -34,10 +34,9 @@ npm ci --prefix cloudflare/worker
 cd rust
 cargo build --locked -p atoms-example -p atoms-packager
 cargo build --locked --release -p atoms-counter --target wasm32-unknown-unknown
-mkdir -p example/.atoms
-target/debug/atoms-packager pack counter/atom.json \
-    target/wasm32-unknown-unknown/release/atoms_counter.wasm example/.atoms/counter.atmr
-target/debug/atoms-packager validate example/.atoms/counter.atmr
+export PATH="$PWD/target/debug:$PATH"
+../packages/cli/bin/atoms build --root example
+../packages/cli/bin/atoms validate example/.atoms/build/counter.atmr
 ```
 
 From `rust/example`, scaffold the runtime built from this checkout. The archive includes the Rust ABI marker required by the packager. Newer source checkouts can use a different release number in the archive filename.
@@ -49,9 +48,7 @@ tar -xzf .atoms/atomsphp-runtime-cloudflare-*.tgz -C .atoms
 node .atoms/package/bin/atoms-runtime-cloudflare.mjs init atoms-worker
 npm ci --prefix atoms-worker
 touch .env
-export ATOMS_CLI_BIN="$PWD/../../packages/cli/bin/atoms"
-export PATH="$PWD/../target/debug:$PATH"
-atoms-example atoms:dev --env local --rust-bundle .atoms/counter.atmr
+../../packages/cli/bin/atoms dev --env local
 ```
 
 The dev command generates a shared secret for the app and local Worker. In a second shell in `rust/example`, start the application. In a third shell, invoke the handler twice. A fresh ID returns 7 and then 14.
@@ -68,17 +65,17 @@ curl -X POST http://127.0.0.1:8000/counters/first/7
 With the dev Worker stopped, the following command exercises the selected environment's production packaging path locally.
 
 ```sh
-atoms-example atoms:deploy --env local --rust-bundle .atoms/counter.atmr --dry-run
+../../packages/cli/bin/atoms deploy --env local --dry-run
 ```
 
-To deploy both languages, pass a saved PHP artifact and manifest along with one or more `--rust-bundle` options to `atoms:deploy`. The same options on `atoms:dev` run that combination locally.
+With PHP Atoms and Rust guest crates in the configured source directory, the same commands include both. To deploy a particular set of saved artifacts, pass the PHP bundle and manifest along with one or more Rust artifacts.
 
 ```sh
-atoms-example atoms:deploy --env local --bundle path/to/bundle.tar.gz \
-    --manifest path/to/manifest.json --rust-bundle .atoms/counter.atmr --dry-run
+../../packages/cli/bin/atoms deploy --env local --bundle path/to/bundle.tar.gz \
+    --manifest path/to/manifest.json --rust-bundle .atoms/build/counter.atmr --dry-run
 ```
 
-For standalone staging, generate the PHP bundle into a separate file in the Worker’s `src` directory using its existing translator. Run `atoms-packager stage counter.atmr --worker atoms-worker --php atoms-worker/src/php.generated.js`. Each artifact supplies one type. The stage command accepts multiple artifacts, refuses duplicate types and switches the generated entry after validating all inputs.
+For standalone staging, generate the PHP bundle into a separate file in the Worker’s `src` directory using its existing translator. Run `../../packages/cli/bin/atoms stage .atoms/build/counter.atmr --worker atoms-worker --php atoms-worker/src/php.generated.js`. Each artifact supplies one type. The stage command accepts multiple artifacts, refuses duplicate types and switches the generated entry after validating all inputs.
 
 ## Verify the integration
 

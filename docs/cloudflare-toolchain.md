@@ -1166,7 +1166,9 @@ translation.
 
 ### Precompiled Rust guest artifacts
 
-Pass `--rust-bundle FILE` to `atoms dev` or `atoms deploy` for each precompiled Rust Atom. To serve PHP and Rust types together, also pass the saved PHP `--bundle` and its `--manifest` (defaults to `manifest.json` beside the PHP bundle).
+Compile each Rust guest with Cargo first. With no bundle flags, `atoms build`, `atoms validate`, `atoms dev` and `atoms deploy` select the toolchain from `paths.atoms`. A guest crate has both `Cargo.toml` and `atom.json`. The path can select one crate or a directory containing guest crates as immediate children, alongside any PHP Atom sources. The CLI invokes the installed `atoms-packager` on the compiled Wasm.
+
+To use saved artifacts, pass `--rust-bundle FILE` to `atoms dev` or `atoms deploy` for each Rust Atom. To serve saved PHP and Rust types together, also pass the PHP `--bundle` and its `--manifest` (defaults to `manifest.json` beside the PHP bundle).
 
 ```sh
 atoms deploy --env production --bundle build/php.tar.gz --manifest build/manifest.json \

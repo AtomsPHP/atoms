@@ -165,6 +165,9 @@ final class DevCommand extends AbstractCommand
 
             $this->ensureDevSecret($config->rootDir, $target->workerDir, $output);
 
+            if (!$noBuild && $bundlePath === null && $rustArtifacts === []) {
+                [$bundlePath, $manifestPath, $rustArtifacts] = $this->stager->buildRustSources($config, $this->builder);
+            }
             if ($rustArtifacts !== []) {
                 $this->stager->stageRust($target, $rustArtifacts, $bundlePath, $manifestPath);
             } elseif ($bundlePath !== null && $manifestPath !== null) {

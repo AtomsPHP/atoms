@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Atoms\Cli\Command;
 
+use Atoms\Cli\Build\RustGuest;
+use Atoms\Cli\Build\RustPackager;
 use Atoms\Cli\Build\ValidationResult;
 use Atoms\Cli\Build\Validator;
 use Atoms\Cli\Build\Violation;
 use Atoms\Errors\AtomsError;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -21,35 +24,60 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'validate', description: 'Statically validate Atom code against the boundary rules')]
 final class ValidateCommand extends AbstractCommand
 {
-    public function __construct(private readonly Validator $validator = new Validator())
-    {
+    public function __construct(
+        private readonly Validator $validator = new Validator(),
+        private readonly RustPackager $packager = new RustPackager(),
+    ) {
         parent::__construct();
     }
 
     protected function configure(): void
     {
         parent::configure();
+        $this->addArgument('artifact', InputArgument::OPTIONAL, 'Saved Rust Atom artifact to validate');
+        $this->addOption('wasm', null, InputOption::VALUE_REQUIRED, 'Compiled Rust Atom module (defaults to the release Wasm output)');
         $this->addOption('json', null, InputOption::VALUE_NONE, 'Emit machine-readable JSON');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
-            $config = $this->atomsJson($input);
-            $result = $this->validator->validate($config);
+            $artifact = $input->getArgument('artifact');
+            if (\is_string($artifact)) {
+                if ($input->getOption('wasm') !== null) {
+                    throw RustGuest::error('select either a saved artifact or a compiled module with --wasm');
+                }
+                $this->packager->run(['validate', '--', $artifact]);
+
+                return $this->rustSuccess($input, $output);
+            }
+
+            $sources = $this->buildSources($input);
+            foreach ($sources->rust as $guest) {
+                $this->packager->check($guest, self::stringOption($input, 'wasm'));
+            }
+            if ($sources->php === null) {
+                return $this->rustSuccess($input, $output);
+            }
+            $result = $this->validator->validate($sources->php);
         } catch (AtomsError $e) {
             return $this->fail($output, $input->getOption('json') === true, $e);
         }
 
         if ($input->getOption('json') === true) {
-            $output->writeln($this->json($result));
-
-            return $result->ok() ? self::SUCCESS : self::FAILURE;
+            $output->writeln($this->json($result), OutputInterface::OUTPUT_RAW);
+        } else {
+            $this->renderHuman($output, $result);
         }
 
-        $this->renderHuman($output, $result);
-
         return $result->ok() ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function rustSuccess(InputInterface $input, OutputInterface $output): int
+    {
+        $output->writeln($input->getOption('json') === true ? '{"ok":true,"errors":[],"warnings":[]}' : 'Rust Atom validation passed.');
+
+        return self::SUCCESS;
     }
 
     private function renderHuman(OutputInterface $output, ValidationResult $result): void
@@ -116,7 +144,7 @@ final class ValidateCommand extends AbstractCommand
             $output->writeln(json_encode([
                 'ok' => false,
                 'error' => ['code' => $e->errorCode->value, 'message' => $e->getMessage()],
-            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
         } else {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
         }

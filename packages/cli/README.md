@@ -10,6 +10,8 @@ composer require --dev atoms/cli:^0.12
 vendor/bin/atoms --help
 ```
 
+Use `vendor/bin/atoms build` and `vendor/bin/atoms validate` for both PHP and Rust Atoms. For a standalone Rust crate, install the CLI with `composer global require atoms/cli` and add Composer's global bin directory to `PATH` to run `atoms` directly. Compile the Wasm with Cargo first and install the matching `atoms-packager` on `PATH`.
+
 Start with the [installation guide](https://docs.atomsphp.dev/getting-started/install/).
 
 ## Development and support
