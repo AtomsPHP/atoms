@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -36,7 +37,13 @@ func (r *receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	_, _ = w.Write(res.Body)
 }
 
-func (r *receiver) receive(req *http.Request) *web.Response {
+func (r *receiver) receive(req *http.Request) (res *web.Response) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			slog.ErrorContext(req.Context(), "Atoms callback panicked", "panic_type", fmt.Sprintf("%T", recovered))
+			res = failure(500, "internal", "Callback execution failed.")
+		}
+	}()
 	body, err := io.ReadAll(io.LimitReader(req.Body, r.limit+1))
 	if err != nil {
 		return failure(400, "ATOMS-E064", "Callback body could not be read.")
@@ -67,6 +74,7 @@ func (r *receiver) receive(req *http.Request) *web.Response {
 		return catalogFailure(503, "ATOMS-E111")
 	}
 	if claimErr != nil {
+		slog.ErrorContext(req.Context(), "Atoms callback nonce recording failed", "error_type", fmt.Sprintf("%T", claimErr))
 		return catalogFailure(503, "ATOMS-E112")
 	}
 	if !claimed || !fresh(time.Now().Unix()) {
@@ -78,8 +86,15 @@ func (r *receiver) receive(req *http.Request) *web.Response {
 		Method, Job string
 		Args        json.RawMessage
 	}
-	if len(bytes.TrimSpace(body)) != 0 && json.Unmarshal(body, &payload) != nil {
-		return failure(400, "ATOMS-E064", "Callback body was not valid JSON.")
+	if trimmed := bytes.TrimSpace(body); len(trimmed) != 0 {
+		if !json.Valid(trimmed) {
+			return failure(400, "ATOMS-E064", "Callback body was not valid JSON.")
+		}
+		if trimmed[0] == '{' {
+			if err := json.Unmarshal(trimmed, &payload); err != nil {
+				return failure(422, "ATOMS-E024", "Invalid callback payload fields.")
+			}
+		}
 	}
 	switch kind := req.Header.Get("X-Atoms-Kind"); kind {
 	case "methods":
@@ -97,7 +112,7 @@ func (r *receiver) receive(req *http.Request) *web.Response {
 		}
 		value, err := handler(req.Context(), args)
 		if err != nil {
-			return handlerFailure(err)
+			return handlerFailure(req, err)
 		}
 		return jsonResponse(200, map[string]any{"result": value})
 	case "job":
@@ -113,7 +128,7 @@ func (r *receiver) receive(req *http.Request) *web.Response {
 			payload.Args = json.RawMessage("{}")
 		}
 		if err := job.dispatch(req.Context(), payload.Args); err != nil {
-			return handlerFailure(err)
+			return handlerFailure(req, err)
 		}
 		return jsonResponse(200, map[string]bool{"queued": true})
 	default:
@@ -121,11 +136,12 @@ func (r *receiver) receive(req *http.Request) *web.Response {
 	}
 }
 
-func handlerFailure(err error) *web.Response {
+func handlerFailure(req *http.Request, err error) *web.Response {
 	var argument ArgumentError
 	if errors.As(err, &argument) {
 		return failure(422, "ATOMS-E024", argument.Error())
 	}
+	slog.ErrorContext(req.Context(), "Atoms callback handler failed", "kind", req.Header.Get("X-Atoms-Kind"), "error_type", fmt.Sprintf("%T", err))
 	return failure(500, "internal", strings.NewReplacer("\r", " ", "\n", " ", "\x00", " ").Replace(err.Error()))
 }
 
