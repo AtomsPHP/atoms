@@ -24,20 +24,9 @@ func Handle(source []byte, contractImport, typeName, packageName string) ([]byte
 	if !token.IsIdentifier(packageName) || !token.IsExported(typeName) {
 		return nil, fmt.Errorf("invalid package or interface name")
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), "contract.go", source, 0)
+	f, contract, err := parseContract(source, typeName)
 	if err != nil {
 		return nil, err
-	}
-	var contract *ast.InterfaceType
-	ast.Inspect(f, func(n ast.Node) bool {
-		t, ok := n.(*ast.TypeSpec)
-		if ok && t.Name.Name == typeName {
-			contract, _ = t.Type.(*ast.InterfaceType)
-		}
-		return true
-	})
-	if contract == nil {
-		return nil, fmt.Errorf("interface %s was not found", typeName)
 	}
 	imports := map[string]sourceImport{}
 	for i, spec := range f.Imports {
@@ -80,8 +69,7 @@ func Handle(source []byte, contractImport, typeName, packageName string) ([]byte
 		if !ok || e.Name != "error" || len(last.Names) > 1 {
 			return nil, fmt.Errorf("%s must return error last", method)
 		}
-		first, width := utf8.DecodeRuneInString(method)
-		wire := string(unicode.ToLower(first)) + method[width:]
+		wire := wireName(method)
 		args := ""
 		if len(names) > 0 {
 			args = ", " + strings.Join(names, ", ")
@@ -146,4 +134,25 @@ func typeText(expr ast.Expr, imports map[string]sourceImport, used map[string]bo
 		}
 	}
 	return "", fmt.Errorf("unsupported method argument or result type %T", expr)
+}
+
+func parseContract(source []byte, typeName string) (*ast.File, *ast.InterfaceType, error) {
+	f, err := parser.ParseFile(token.NewFileSet(), "contract.go", source, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	obj := f.Scope.Lookup(typeName)
+	if obj != nil {
+		if spec, ok := obj.Decl.(*ast.TypeSpec); ok {
+			if contract, ok := spec.Type.(*ast.InterfaceType); ok {
+				return f, contract, nil
+			}
+		}
+	}
+	return nil, nil, fmt.Errorf("interface %s was not found", typeName)
+}
+
+func wireName(method string) string {
+	first, width := utf8.DecodeRuneInString(method)
+	return string(unicode.ToLower(first)) + method[width:]
 }
