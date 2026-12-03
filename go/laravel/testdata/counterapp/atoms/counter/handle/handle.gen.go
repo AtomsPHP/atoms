@@ -7,46 +7,46 @@ import (
 	atomsclient "github.com/AtomsPHP/atoms/go/client"
 )
 
-type handle struct {
+type atomsHandleGoCounter struct {
 	ctx    atomsctx.Context
 	client *atomsclient.Client
 	id     string
 }
 
 func NewGoCounter(ctx atomsctx.Context, c *atomsclient.Client, id string) atomscontract.GoCounter {
-	return handle{ctx, c, id}
+	return atomsHandleGoCounter{ctx, c, id}
 }
-func (h handle) Increment(arg0 int64) (int64, error) {
+func (h atomsHandleGoCounter) Increment(arg0 int64) (int64, error) {
 	return atomsclient.Invoke[int64](h.ctx, h.client, "GoCounter", h.id, "increment", arg0)
 }
-func (h handle) GetValue() (int64, error) {
+func (h atomsHandleGoCounter) GetValue() (int64, error) {
 	return atomsclient.Invoke[int64](h.ctx, h.client, "GoCounter", h.id, "getValue")
 }
-func (h handle) Rollback() error {
+func (h atomsHandleGoCounter) Rollback() error {
 	_, err := atomsclient.Invoke[any](h.ctx, h.client, "GoCounter", h.id, "rollback")
 	return err
 }
-func (h handle) Nested() error {
+func (h atomsHandleGoCounter) Nested() error {
 	_, err := atomsclient.Invoke[any](h.ctx, h.client, "GoCounter", h.id, "nested")
 	return err
 }
-func (h handle) Trap() error {
+func (h atomsHandleGoCounter) Trap() error {
 	_, err := atomsclient.Invoke[any](h.ctx, h.client, "GoCounter", h.id, "trap")
 	return err
 }
-func (h handle) FailAfterWrite() error {
+func (h atomsHandleGoCounter) FailAfterWrite() error {
 	_, err := atomsclient.Invoke[any](h.ctx, h.client, "GoCounter", h.id, "failAfterWrite")
 	return err
 }
-func (h handle) StorageClass() (string, error) {
+func (h atomsHandleGoCounter) StorageClass() (string, error) {
 	return atomsclient.Invoke[string](h.ctx, h.client, "GoCounter", h.id, "storageClass")
 }
-func (h handle) WideRead() (int64, error) {
+func (h atomsHandleGoCounter) WideRead() (int64, error) {
 	return atomsclient.Invoke[int64](h.ctx, h.client, "GoCounter", h.id, "wideRead")
 }
-func (h handle) WideText() (string, error) {
+func (h atomsHandleGoCounter) WideText() (string, error) {
 	return atomsclient.Invoke[string](h.ctx, h.client, "GoCounter", h.id, "wideText")
 }
-func (h handle) EchoSQL(arg0 string) (string, error) {
+func (h atomsHandleGoCounter) EchoSQL(arg0 string) (string, error) {
 	return atomsclient.Invoke[string](h.ctx, h.client, "GoCounter", h.id, "echoSQL", arg0)
 }

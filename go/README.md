@@ -4,7 +4,7 @@ This quickstart adds a typed SQLite counter to the official Laravel for Go start
 
 ## Install
 
-Install Go 1.27.0, TinyGo 0.45.0 and Node.js 22.12 or later. The native SQLite harness tests also require a C compiler. Put both Go binaries on your PATH and check that TinyGo reports Go 1.27.0. The compiler uses the SDK’s reactor target. [Go downloads](https://go.dev/dl/) · [TinyGo 0.45.0](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0)
+Install Go 1.27.0, TinyGo 0.45.0 and Node.js 22.12 or later. The native SQLite harness uses a pure-Go driver. Put both Go binaries on your PATH and check that TinyGo reports Go 1.27.0. The compiler uses the SDK’s reactor target. [Go downloads](https://go.dev/dl/) · [TinyGo 0.45.0](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0)
 
 Download the CLI archive for your OS and architecture and verify it against the release checksums. This Linux amd64 example uses the GitHub CLI. The archive contains both `atoms-go` and the shared `atoms-packager`. Keep them in the same directory.
 
