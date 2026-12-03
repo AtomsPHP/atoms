@@ -3,6 +3,9 @@
   "rust_abi": 1,
   "guest_profile": "tinygo-reactor-v1",
   "methods": {
+    "concurrent": {"args":[],"result":"int"},
+    "saveContext": {"args":[],"result":"null"},
+    "usePrevious": {"args":[],"result":"null"},
     "run": {"args":["int"],"result":"int"},
     "failure": {"args":[],"result":"null"},
     "txAwait": {"args":[],"result":"null"}

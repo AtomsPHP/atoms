@@ -47,10 +47,14 @@ func marshal(v any) []byte {
 }
 
 type reactor struct {
-	pending chan []byte
-	resume  chan []byte
+	steps   chan step
+	done    chan struct{}
+	waiting chan []byte
 	tx      *transaction
-	serial  uint32
+}
+type step struct {
+	data   []byte
+	resume chan []byte // nil on the final step
 }
 type transaction struct {
 	token   uint32
@@ -59,20 +63,41 @@ type transaction struct {
 	err     error
 }
 
-var current reactor
-var turnActive bool
-var ctx *Context
+var current *reactor
+var serial uint32
+
+func (r *reactor) active() error {
+	select {
+	case <-r.done:
+		return &Error{Code: "tx_state", Message: "Guest context belongs to a finished turn"}
+	default:
+		return nil
+	}
+}
 
 func (r *reactor) Call(req []byte, pending bool) ([]byte, error) {
+	if err := r.active(); err != nil {
+		return nil, err
+	}
 	if pending {
 		if r.tx != nil {
 			return nil, &Error{Code: "tx_state", Message: "Cannot await a host operation in a transaction"}
 		}
-		r.pending <- marshal(struct {
+		response := make(chan []byte)
+		request := step{data: marshal(struct {
 			Pending json.RawMessage `json:"pending"`
-		}{req})
-		// Poll copies the host's borrowed reply before crossing the channel.
-		return <-r.resume, nil
+		}{req}), resume: response}
+		select {
+		case r.steps <- request:
+		case <-r.done:
+			return nil, r.active()
+		}
+		select {
+		case reply := <-response:
+			return reply, nil
+		case <-r.done:
+			return nil, r.active()
+		}
 	}
 	pair := hostSync(addr(req), uint32(len(req)))
 	runtime.KeepAlive(req)
@@ -83,14 +108,17 @@ func (r *reactor) Call(req []byte, pending bool) ([]byte, error) {
 	return b, nil
 }
 func (r *reactor) Transaction(f func() error) error {
+	if err := r.active(); err != nil {
+		return err
+	}
 	if r.tx != nil {
 		return &Error{Code: "tx_state", Message: "Nested transaction"}
 	}
-	r.serial++
-	if r.serial == 0 {
-		r.serial++
+	serial++
+	if serial == 0 {
+		serial++
 	}
-	tx := &transaction{token: r.serial, run: f}
+	tx := &transaction{token: serial, run: f}
 	r.tx = tx
 	status := hostTransaction(tx.token)
 	r.tx = nil
@@ -103,6 +131,9 @@ func (r *reactor) Transaction(f func() error) error {
 	return nil
 }
 func RunTransaction(token uint32) uint32 {
+	if current == nil {
+		panic("transaction outside a turn")
+	}
 	tx := current.tx
 	if tx == nil || tx.token != token || tx.entered {
 		panic("invalid transaction callback")
@@ -137,34 +168,52 @@ func turnResult(value any, err error) []byte {
 	}{true, result})
 }
 
+func (r *reactor) next() uint64 {
+	for {
+		s := <-r.steps
+		if s.resume == nil {
+			current = nil
+			return pack(s.data)
+		}
+		// A handler may finish while another goroutine is still waiting to issue
+		// a host call. It can no longer perform a side effect for that turn.
+		if r.active() != nil {
+			continue
+		}
+		r.waiting = s.resume
+		return pack(s.data)
+	}
+}
+
 func Start(handler Handler, p, n uint32) uint64 {
-	if turnActive {
+	if current != nil {
 		panic("turn already active")
 	}
 	var event Event
 	if err := json.Unmarshal(owned(p, n), &event); err != nil {
 		panic("invalid host event")
 	}
-	if ctx == nil {
-		ctx = NewContext(event.Atom, &current)
-	}
-	turnActive = true
-	current.pending = make(chan []byte)
-	current.resume = make(chan []byte)
+	r := &reactor{steps: make(chan step), done: make(chan struct{})}
+	current = r
 	go func() {
-		v, err := handler(ctx, event)
-		b := turnResult(v, err)
-		turnActive = false
-		current.pending <- b
+		v, err := handler(NewContext(event.Atom, r), event)
+		result := turnResult(v, err)
+		close(r.done)
+		r.steps <- step{data: result}
 	}()
-	return pack(<-current.pending)
+	return r.next()
 }
 
 func Poll(p, n uint32) uint64 {
-	if !turnActive {
+	r := current
+	if r == nil || r.waiting == nil {
 		panic("no turn awaiting a reply")
 	}
-	reply := owned(p, n)
-	current.resume <- reply
-	return pack(<-current.pending)
+	resume := r.waiting
+	r.waiting = nil
+	select {
+	case resume <- owned(p, n):
+	case <-r.done:
+	}
+	return r.next()
 }

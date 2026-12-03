@@ -80,7 +80,11 @@ and return nothing. The stop functions `asyncify_stop_unwind` and
 no argument and returns i32. These compiler exports receive no host calls.
 The SDK runs domain code on a Go goroutine and hands the pending request to
 the active ABI call through a channel. Poll resumes the same goroutine with
-one reply, preserving local state across as many steps as the turn permits. All other export signatures,
+one reply, preserving local state across as many steps as the turn permits.
+Each Go turn receives a new receiver and context. Overlapping host calls each
+own a reply channel, and the host services them one at a time. Returning from a
+handler closes the context, including for outstanding goroutines. Store data
+needed across turns in the Atom's SQLite database. All other export signatures,
 the import allowlist, the single wasm32 memory, the ban on a start section
 and the embedded-descriptor check still apply. Each instance calls
 `_initialize()` exactly once before checking `atoms_abi() == 1` or allocating
