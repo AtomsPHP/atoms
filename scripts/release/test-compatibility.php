@@ -34,6 +34,7 @@ try {
     $goRelease['go']['tinygo'] = '0.46.1';
     $files = goReleaseFiles($source, $goRelease);
     expect(str_contains($files['go.work'], "go 1.28.2\n"), 'The Go workspace must match the pinned compiler');
+    expect(str_contains($files['go.work'], 'replace github.com/AtomsPHP/atoms/go v0.14.1-rc.1 => ./go'), 'A coordinated workspace must resolve the unreleased adapter dependency from the checkout');
     expect(str_contains($files['go/go.mod'], "go 1.28.2\n"), 'Go CI reads the minimum compiler from the shared module');
     expect(str_contains($files['go/cmd/atoms-go/release.go'], 'const tinygoVersion = "0.46.1"'), 'The CLI must probe the manifest TinyGo version');
     expect(str_contains($files['go/README.md'], "version=0.14.1-rc.1\n"), 'The Go release download example must select the manifest version');
@@ -51,7 +52,10 @@ try {
     $legacy = $manifest;
     $legacy['version'] = '0.12.1';
     expect(!str_contains(renderCompatibility($temp, $legacy), '## Laravel for Go'), 'The 0.12 compatibility page must describe the shipped runtime');
-    expect(str_contains(goReleaseFiles($source, $legacy)['go/README.md'], "version=0.13.0\n"), 'The preview must reference the first release that includes Go');
+    $preview = goReleaseFiles($source, $legacy);
+    preg_match('~github\.com/AtomsPHP/atoms/go (v[^\s]+)~', $preview['go/laravel/go.mod'], $dependency);
+    expect(str_contains($preview['go.work'], "replace github.com/AtomsPHP/atoms/go {$dependency[1]} => ./go"), 'The preview workspace must match the adapter dependency');
+    expect(str_contains($preview['go/README.md'], "version=0.13.0\n"), 'The preview must reference the first release that includes Go');
     foreach (['bad', [], $manifest['go'] + ['extra' => '1.0.0'], array_replace($manifest['go'], ['compiler' => '01.27.0'])] as $badPins) {
         $invalid = $manifest;
         $invalid['go'] = $badPins;

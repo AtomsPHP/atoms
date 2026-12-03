@@ -411,6 +411,15 @@ function goReleaseFiles(string $root, array $manifest): array
         $files[$relative] = $text;
     }
 
+    $requirement = '~^[ \t]*(?:require[ \t]+)?' . preg_quote($module, '~') . '[ \t]+(v[^\s]+)~m';
+    if (preg_match_all($requirement, $files['go/laravel/go.mod'], $matches) !== 1) {
+        throw new RuntimeException('Expected one shared Go module requirement in go/laravel/go.mod');
+    }
+    $files['go.work'] = replaceTaggedBlock(
+        $files['go.work'], '// BEGIN generated Atoms module pin', '// END generated Atoms module pin',
+        "replace {$module} {$matches[1][0]} => ./go",
+    );
+
     $readme = 'go/README.md';
     $text = (string) file_get_contents("{$root}/{$readme}");
     $text = replaceGoVersionLine($text, '^version=', $coordinated ? $version : FIRST_GO_RELEASE, $readme);
