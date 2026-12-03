@@ -1,9 +1,9 @@
 filippo.io/edwards25519 v1.2.0 h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=
 filippo.io/edwards25519 v1.2.0/go.mod h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc=
-github.com/AtomsPHP/atoms/go v0.0.0-20261203012202-2de02c522aa1 h1:UYoLeQ31wDxduuQihKd1BqCL5vzLmTH7qLcBkCnCtxQ=
-github.com/AtomsPHP/atoms/go v0.0.0-20261203012202-2de02c522aa1/go.mod h1:WG4F0KHWYQ6g4FqW4r8rWrQ/l9T2rcbuTMosZZDnKHc=
-github.com/AtomsPHP/atoms/go/laravel v0.0.0-20261203012157-af3198ac166f h1:0+ODy9uvDXQqgnX2Ew7ILxLLIHy050c+23KGvLgb68g=
-github.com/AtomsPHP/atoms/go/laravel v0.0.0-20261203012157-af3198ac166f/go.mod h1:exumz9gwsDTiFN/Qvsa3WfRHRP1YLGZM1WUVeMcmrfM=
+github.com/AtomsPHP/atoms/go v0.13.0 h1:7DZdKtvpBegfUbdY1zCPDB1Tndq0iX6tCRKpnR28rB8=
+github.com/AtomsPHP/atoms/go v0.13.0/go.mod h1:zymhYtWbitPPM5o+GxKtFHVwKuzMCOSJUPnqNW2QtnI=
+github.com/AtomsPHP/atoms/go/laravel v0.13.0 h1:OU6nmxmIZcZIO75g2iL4HtUXjmKyWlYYs5jhpuhtBVI=
+github.com/AtomsPHP/atoms/go/laravel v0.13.0/go.mod h1:+zdpfvahBYu32EbjIHGMzuyhJ/89uzw7MhtRZJgPrSw=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
 github.com/bsm/ginkgo/v2 v2.12.0/go.mod h1:SwYbGRRDovPVboqFv0tPTcG1sN61LM1Z4ARdbAV9g4c=
 github.com/bsm/gomega v1.27.10 h1:yeMWxP2pV2fG3FgAODIY8EiRE3dy0aeFYt4l7wh6yKA=
