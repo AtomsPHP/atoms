@@ -1,0 +1,20 @@
+{
+  "type": "GoCounter",
+  "rust_abi": 1,
+  "guest_profile": "tinygo-reactor-v1",
+  "methods": {
+    "increment": {"args":["int"],"result":"int"},
+    "getValue": {"args":[],"result":"int"},
+    "rollback": {"args":[],"result":"null"},
+    "trap": {"args":[],"result":"null"},
+    "failAfterWrite": {"args":[],"result":"null"},
+    "nested": {"args":[],"result":"null"},
+    "wideText": {"args":[],"result":"string"},
+    "wideRead": {"args":[],"result":"int"},
+    "storageClass": {"args":[],"result":"string"},
+    "echoSQL": {"args":["string"],"result":"string"}
+  },
+  "capabilities": ["sql"],
+  "websocket": false,
+  "migrations": ["migrations/001_counter.sql"]
+}

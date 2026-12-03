@@ -4,7 +4,7 @@ This quickstart adds a typed SQLite counter to the official Laravel for Go start
 
 ## Install
 
-Install Go 1.27.0, TinyGo 0.45.0 and Node.js 22.12 or later. Put both Go binaries on your PATH and check that TinyGo reports Go 1.27.0. The compiler uses the SDK’s reactor target. [Go downloads](https://go.dev/dl/) · [TinyGo 0.45.0](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0)
+Install Go 1.27.0, TinyGo 0.45.0 and Node.js 22.12 or later. The native SQLite harness tests also require a C compiler. Put both Go binaries on your PATH and check that TinyGo reports Go 1.27.0. The compiler uses the SDK’s reactor target. [Go downloads](https://go.dev/dl/) · [TinyGo 0.45.0](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0)
 
 Download the CLI archive for your OS and architecture and verify it against the release checksums. This Linux amd64 example uses the GitHub CLI. The archive contains both `atoms-go` and the shared `atoms-packager`. Keep them in the same directory.
 
@@ -35,7 +35,7 @@ Release downloads begin with the coordinated Go release. For development builds,
 
 ## Create a counter
 
-Start from the Laravel for Go starter. Add the versioned native client, guest SDK and framework adapter. Install the matching Worker scaffold and its pinned Wrangler.
+Start from the Laravel for Go starter (`go.laravel.com` v0.1.0). Add the versioned native client, guest SDK and framework adapter. Install the matching Worker scaffold and its pinned Wrangler.
 
 ```sh
 git clone --depth 1 https://github.com/laravel/go.git counter-app
@@ -48,7 +48,7 @@ npm exec --yes --package="@atomsphp/runtime-cloudflare@$version" -- atoms-runtim
 npm ci --prefix atoms-worker
 ```
 
-The generated `atoms/counter/contract/contract.go` declares `Increment(by int64) (int64, error)`. The guest implements it in `atoms/counter/guest.go`. Its initial migration creates the counter row. `atoms-go generate` writes the handle in `atoms/counter/handle/handle.gen.go`. Commit the handle, descriptor, migrations, guest and Worker scaffold. Add `.atoms/` to the application’s gitignore.
+The generated `atoms/counter/contract/contract.go` declares `Increment(by int64) (int64, error)`. The guest implements it in `atoms/counter/guest.go`. Its initial migration creates the counter row. The generated native test runs that same migration using SQLite and checks that two calls return 2 and 4. `atoms-go generate` writes the handle in `atoms/counter/handle/handle.gen.go`. Commit the handle, descriptor, migrations, guest and Worker scaffold. See the [guest SDK](sdk/README.md) for transactions, host operations and lifecycle hooks. Add `.atoms/` to the application’s gitignore.
 
 In `bootstrap/app.go`, import `laravelatoms "github.com/AtomsPHP/atoms/go/laravel"`. Add `laravelatoms.Package{}` to `laravel.Options.Packages`. Set the `Bare` member of `laravel.Routes` to `routes.Counters`. Create `routes/counters.go` in the starter’s `app` module.
 
@@ -124,7 +124,7 @@ atoms-go deploy --env production --bundle "$artifact" --dry-run --outdir .atoms/
 
 For multiple guests, pass each artifact to `validate` or `stage` and repeat `--bundle` on `dev` or `deploy`. Omitting `--bundle` builds all guests declared under `paths.atoms`.
 
-Set `environments.production.worker_name`, `account_id`, `custom_domains` and `callback_url` in `atoms.json`. The callback URL should point to the application’s signed HTTPS callback route, normally `/atoms/callback`. Set the same 32-byte base64 signing secret in the app and Worker. Configure the app’s `ATOMS_BASE_URL` to its Worker URL. Credentials for Wrangler can come from the shell, `.env.atoms.production`, or its own login session. `secrets put` reads the exact Worker binding value from stdin.
+Set `environments.production.worker_name`, `account_id`, `custom_domains` and `callback_url` in `atoms.json`. The callback URL should point to the application’s signed HTTPS callback route, normally `/atoms/callback`. Set the same 32-byte base64 signing secret in the app and Worker. Configure the app’s `ATOMS_ENDPOINT` to its Worker URL. Credentials for Wrangler can come from the shell, `.env.atoms.production`, or its own login session. `secrets put` reads the exact Worker binding value from stdin.
 
 ```sh
 atoms-go deploy --env production
@@ -138,4 +138,4 @@ Rollback selects a previous Worker version. Existing SQLite migrations and data 
 
 ## Release checks
 
-`bash go/tests/cli.sh` exercises the module archives before publication. It installs the CLI by version from a fresh Go module proxy, compiles the generated contract, builds and compares two Wasm artifacts, stages the counter into an npm-installed runtime and runs Wrangler’s deploy dry-run. It requires the release toolchains, the locked Worker dependencies, and `rust/target/debug/atoms-packager`. The release workflow attaches the platform archives and their SHA-256 checksums to the release.
+`bash go/tests/cli.sh` exercises the module archives before publication. It installs the CLI by version from a fresh Go module proxy, compiles the generated contract, builds and compares two Wasm artifacts, stages the counter into an npm-installed runtime and runs Wrangler’s deploy dry-run. The same command exercises a schema upgrade and rollback with persistent data, signed callbacks, socket and alarm wakes, and a native Laravel counter route. The counter measures five warm batches and checks its stored value after observed eviction. It requires the release toolchains, the locked Worker dependencies, and `rust/target/debug/atoms-packager`. Set `ATOMS_CALLBACK_CORPUS=1` after a root `composer install` to include the PHP callback fixtures at the Go route. The release workflow attaches the platform archives and their SHA-256 checksums to the release.

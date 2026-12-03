@@ -15,6 +15,12 @@ git init -q "$repo"
 # before their first commit. Never copy ignored build products.
 git ls-files --cached --others --exclude-standard -z -- LICENSE go |
   tar -cf - --no-recursion --null -T - | tar -xf - -C "$repo"
+# A pull request exercises both proposed modules at the candidate version.
+# Rewrite only the disposable adapter archive so its dependency resolves to
+# the matching core sources, even when previous module tags are public.
+if [[ "$operation" == proxy && -f "$repo/go/laravel/go.mod" ]]; then
+  (cd "$repo/go/laravel" && GOWORK=off go mod edit -require="github.com/AtomsPHP/atoms/go@v$version")
+fi
 git -C "$repo" add LICENSE go
 git -C "$repo" -c user.name=Release -c user.email=release@localhost commit -qm source
 git -C "$repo" tag "go/v$version"

@@ -25,6 +25,11 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: cloudflare/worker/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, curl, dom, mbstring
+          coverage: none
       - name: Install pinned toolchains and dependencies
         shell: bash
         run: |
@@ -34,10 +39,13 @@ jobs:
           echo "a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8  $RUNNER_TEMP/tinygo.tgz" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/tinygo.tgz"
           echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+          composer install --no-interaction --no-progress
           (cd rust && cargo build --locked --bin atoms-packager)
           npm ci --prefix cloudflare/worker
       - name: Test versioned modules, generated handles and Wrangler packaging
         run: bash go/tests/cli.sh
+        env:
+          ATOMS_CALLBACK_CORPUS: '1'
       - name: Package the Linux CLI and matching Worker for review
         if: github.event_name == 'pull_request'
         shell: bash
