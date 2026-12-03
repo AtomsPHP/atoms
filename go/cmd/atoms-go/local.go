@@ -56,7 +56,10 @@ func prepareLocal(ctx context.Context, dir string) error {
 	}
 
 	for parent := dir; ; parent = filepath.Dir(parent) {
-		if _, err := os.Stat(filepath.Join(parent, ".git")); err == nil {
+		marker := filepath.Join(parent, ".git")
+		info, err := os.Stat(marker)
+		_, headErr := os.Stat(filepath.Join(marker, "HEAD"))
+		if err == nil && (info.Mode().IsRegular() || headErr == nil) {
 			cmd := plainCommand(ctx, "git", "check-ignore", "--quiet", "--", ".dev.vars")
 			cmd.Dir = dir
 			if err := cmd.Run(); err != nil {

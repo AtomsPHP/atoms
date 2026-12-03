@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 )
 
 //go:embed worker-config.cjs
@@ -117,6 +118,10 @@ func (w worker) run(ctx context.Context, args []string) error {
 	cmd := plainCommand(ctx, filepath.Join(w.dir, "node_modules", ".bin", "wrangler"), args...)
 	cmd.Dir = w.dir
 	cmd.Stdin, cmd.Stdout = os.Stdin, os.Stdout
+	// The pinned Wrangler launcher forwards SIGTERM to its Node process, which
+	// shuts down workerd. Killing the launcher leaves the child holding the port.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 5 * time.Second
 	// Preserve Wrangler-supported Cloudflare authentication supplied by the
 	// caller. Resolved .env.atoms values are passed only to this process.
 	for _, entry := range os.Environ() {
