@@ -124,7 +124,7 @@ and host limits apply. A Rust domain error returns `atom_exception` with the
 stable class `atoms_guest::Error` and keeps the instance warm. When a guest
 propagates a callback, dispatch or outbound HTTP failure from the host, the
 response retains the operation's error code with `retryable: false`.
-Unrecognized guest codes map to `atom_exception`.
+Unrecognized guest codes map to `atom_exception` with class `atoms_guest::Error` for Rust and `atoms_go.Error` for the TinyGo profile.
 Only a host-confirmed deadline can produce `turn_deadline_exceeded`. A malformed
 int64 tag anywhere in a guest result is an `internal` error. A trap discards the
 instance. Its open transaction rolls back. Previously committed writes survive

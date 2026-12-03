@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Target enables the compiler's Asyncify runtime when TinyGo resolves target
@@ -33,7 +35,10 @@ func Main(guestImport string, descriptor []byte, contractImport ...string) ([]by
 	if d.Profile != "tinygo-reactor-v1" || !token.IsExported(d.Type) || !token.IsIdentifier(d.Type) || len(d.Methods) == 0 {
 		return nil, fmt.Errorf("invalid TinyGo descriptor for %q", d.Type)
 	}
-	if len(contractImport) > 1 {
+	if guestImport == "" {
+		return nil, fmt.Errorf("empty guest import")
+	}
+	if len(contractImport) > 1 || (len(contractImport) == 1 && contractImport[0] == "") {
 		return nil, fmt.Errorf("expected one guest contract import")
 	}
 	contract, assertion := "", ""
@@ -80,7 +85,11 @@ switch method {
 		if !token.IsIdentifier(name) {
 			return nil, fmt.Errorf("invalid Go method name %q", name)
 		}
-		method := strings.ToUpper(name[:1]) + name[1:]
+		first, width := utf8.DecodeRuneInString(name)
+		method := string(unicode.ToUpper(first)) + name[width:]
+		if !token.IsExported(method) {
+			return nil, fmt.Errorf("Go method for %q must be exported", name)
+		}
 		spec := d.Methods[name]
 		void := spec.Result == "null"
 		kind := "value"

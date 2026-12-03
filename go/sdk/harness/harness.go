@@ -6,8 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/AtomsPHP/atoms/go/sdk"
 	"github.com/AtomsPHP/atoms/go/wire"
@@ -18,13 +18,18 @@ import (
 type Fake func(op string, request json.RawMessage) (any, error)
 type Harness struct {
 	Context *sdk.Context
-	Jobs    []json.RawMessage
-	conn    *sql.Conn
-	tx      *sql.Tx
-	queued  []json.RawMessage
-	fake    Fake
+	// Jobs records committed dispatches. Inspect it after guest calls finish.
+	Jobs   []json.RawMessage
+	mu     sync.Mutex
+	conn   *sql.Conn
+	tx     *sql.Tx
+	queued []json.RawMessage
+	fake   Fake
 }
 
+// Open leases one connection from db. Native SQLite drivers can convert declared
+// DATETIME columns to time.Time. Select CAST(column AS TEXT) when a test needs
+// the exact text stored in SQLite.
 func Open(db *sql.DB, identity sdk.Identity, migrations []string, fake Fake) (*Harness, error) {
 	conn, err := db.Conn(context.Background())
 	if err != nil {
@@ -61,24 +66,38 @@ func (h *Harness) migrate(migrations []string) error {
 	}
 	return nil
 }
-func (h *Harness) Transaction(run func() error) error {
+func (h *Harness) Transaction(run func() error) (err error) {
+	h.mu.Lock()
 	if h.tx != nil {
+		h.mu.Unlock()
 		return &sdk.Error{Code: "tx_state", Message: "Nested transaction"}
 	}
 	tx, err := h.conn.BeginTx(context.Background(), nil)
 	if err != nil {
+		h.mu.Unlock()
 		return err
 	}
 	h.tx = tx
-	defer func() { tx.Rollback(); h.tx = nil; h.queued = nil }()
-	if err = run(); err != nil {
-		return err
-	}
-	if err = tx.Commit(); err != nil {
-		return err
-	}
-	h.Jobs = append(h.Jobs, h.queued...)
-	return nil
+	h.mu.Unlock()
+
+	commit := false
+	defer func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if commit {
+			err = tx.Commit()
+			if err == nil {
+				h.Jobs = append(h.Jobs, h.queued...)
+			}
+		} else {
+			tx.Rollback()
+		}
+		h.tx = nil
+		h.queued = nil
+	}()
+	err = run()
+	commit = err == nil
+	return err
 }
 
 type executor interface {
@@ -98,13 +117,17 @@ func (h *Harness) Call(raw []byte, pending bool) ([]byte, error) {
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return nil, err
 	}
+	h.mu.Lock()
 	if pending && h.tx != nil {
+		h.mu.Unlock()
 		return nil, &sdk.Error{Code: "tx_state", Message: "Cannot await a host operation in a transaction"}
 	}
 	switch msg.Op {
 	case "sql.exec":
+		defer h.mu.Unlock()
 		return h.sql(msg)
 	case "dispatch.enqueue":
+		defer h.mu.Unlock()
 		job := json.RawMessage(msg.Body)
 		if h.tx != nil {
 			h.queued = append(h.queued, job)
@@ -113,6 +136,7 @@ func (h *Harness) Call(raw []byte, pending bool) ([]byte, error) {
 		}
 		return []byte(`{"ok":true}`), nil
 	default:
+		h.mu.Unlock()
 		if h.fake == nil {
 			return nil, fmt.Errorf("no fake registered for %s", msg.Op)
 		}
@@ -181,7 +205,7 @@ func (h *Harness) sql(s statement) ([]byte, error) {
 				return nil, &sdk.Error{Code: "int64_precision", Message: "Read a wide SQLite integer as text"}
 			}
 			if _, ok := v.([]byte); ok {
-				return nil, errors.New("SQLite BLOBs require an explicit encoding")
+				return nil, &sdk.Error{Code: "unsupported_value", Message: "SQLite BLOBs require an explicit encoding"}
 			}
 			row[names[i]] = v
 		}

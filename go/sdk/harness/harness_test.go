@@ -9,11 +9,11 @@ import (
 
 	"github.com/AtomsPHP/atoms/go/sdk"
 	"github.com/AtomsPHP/atoms/go/sdk/harness"
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 func TestTransactionsAndMigrations(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestTransactionsAndMigrations(t *testing.T) {
 }
 
 func TestNativeCallbacksRetainExactNumbers(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,5 +96,55 @@ func TestNativeCallbacksRetainExactNumbers(t *testing.T) {
 	var result any
 	if err := h.Context.App(&result, "wide"); err != nil || result != json.Number("9223372036854775807") {
 		t.Fatalf("result %v: %v", result, err)
+	}
+}
+
+func TestConcurrentDispatchAndSQL(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	h, err := harness.Open(db, sdk.Identity{}, []string{"CREATE TABLE counter(n); INSERT INTO counter VALUES (0)"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	const workers = 12
+	batch := func() error {
+		results := make(chan error, workers)
+		for i := range workers {
+			go func() {
+				_, err := h.Context.Execute("UPDATE counter SET n=n+1")
+				if err == nil {
+					err = h.Context.Dispatch("Change", i)
+				}
+				results <- err
+			}()
+		}
+		var first error
+		for range workers {
+			if err := <-results; err != nil && first == nil {
+				first = err
+			}
+		}
+		return first
+	}
+	if err := h.Context.Transaction(batch); err != nil {
+		t.Fatal(err)
+	}
+	if err := batch(); err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct{ N int }
+	if err := h.Context.Query(&rows, "SELECT n FROM counter"); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Jobs) != 2*workers || len(rows) != 1 || rows[0].N != 2*workers {
+		t.Fatalf("jobs %d, rows %v", len(h.Jobs), rows)
+	}
+	var e *sdk.Error
+	if err := h.Context.Query(&rows, "SELECT x'00ff' AS blob"); !errors.As(err, &e) || e.Code != "unsupported_value" {
+		t.Fatalf("expected BLOB error, got %v", err)
 	}
 }

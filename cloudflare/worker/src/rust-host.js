@@ -189,7 +189,8 @@ export class RustHost {
 			if (isGuestErrorCode(code) || (code === 'turn_deadline_exceeded' && this.owner.turnBudget?.exhausted)) {
 				return step;
 			}
-			return { ok: false, error: { code: 'atom_exception', message, class: 'atoms_guest::Error' } };
+			const guestClass = this.descriptor.guest_profile === 'tinygo-reactor-v1' ? 'atoms_go.Error' : 'atoms_guest::Error';
+			return { ok: false, error: { code: 'atom_exception', message, class: guestClass } };
 		}
 		if (step.ok !== true || !Object.hasOwn(step, 'result')) {
 			throw new AtomsError('internal', 'Malformed Rust Atom result');
