@@ -72,5 +72,10 @@
             "atoms-harness",
             "atoms-packager"
         ]
+    },
+    "go": {
+        "compiler": "1.27.0",
+        "tinygo": "0.45.0",
+        "laravel": "0.1.0"
     }
 }

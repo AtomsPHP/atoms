@@ -4,7 +4,9 @@ This quickstart adds a typed SQLite counter to the official Laravel for Go start
 
 ## Install
 
-Install Go 1.27.0, TinyGo 0.45.0 and Node.js 22.12 or later. The native SQLite harness uses a pure-Go driver. Put both Go binaries on your PATH and check that TinyGo reports Go 1.27.0. The compiler uses the SDK’s reactor target. [Go downloads](https://go.dev/dl/) · [TinyGo 0.45.0](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0)
+<!-- go-toolchain:start -->
+Install Go 1.27.0, TinyGo 0.45.0 and Node.js 22.12.0 or later. Put both Go binaries on your PATH and check that TinyGo reports Go 1.27.0. The compiler uses the SDK’s reactor target. [Go downloads](https://go.dev/dl/) · [TinyGo 0.45.0](https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0)
+<!-- go-toolchain:end -->
 
 Download the CLI archive for your OS and architecture and verify it against the release checksums. This Linux amd64 example uses the GitHub CLI. The archive contains both `atoms-go` and the shared `atoms-packager`. Keep them in the same directory.
 
@@ -21,7 +23,7 @@ go version
 tinygo version
 ```
 
-Before the first release, review builds provide the Linux amd64 archive, matching npm runtime tarball and checksums. Download the CI artifacts for the specific pull request commit and verify them in an empty directory.
+Pull request builds provide the Linux amd64 archive, matching npm runtime tarball and checksums. Download the CI artifacts for the specific pull request commit and verify them in an empty directory.
 
 ```sh
 gh run download RUN_ID --repo AtomsPHP/atoms --name atoms-go-linux-amd64 --dir ./atoms-review
@@ -31,7 +33,7 @@ tar -xzf atoms-review/atoms-go-*-linux-amd64.tar.gz -C "$HOME/.local/bin" ./atom
 
 Install both Go modules using the review commit in place of `v$version` below. For the Worker, set the `--package` argument to the absolute path of the downloaded `atomsphp-runtime-cloudflare-*.tgz`.
 
-Release downloads begin with the coordinated Go release. For development builds, `ATOMS_PACKAGER_BIN` can point to the corresponding installed packager binary.
+For development builds, `ATOMS_PACKAGER_BIN` can point to the corresponding installed packager binary.
 
 ## Create a counter
 

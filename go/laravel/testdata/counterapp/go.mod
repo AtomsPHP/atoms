@@ -1,6 +1,6 @@
 module example.com/atoms-counter
 
-go 1.27
+go 1.27.0
 
 require (
 	github.com/AtomsPHP/atoms/go v0.0.0-20261203012202-2de02c522aa1

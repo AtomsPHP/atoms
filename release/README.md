@@ -62,9 +62,9 @@ dependencies to build the unpacked crate archives without uploading them.
 
 ## Publishing Go modules and the native CLI
 
-Use Go 1.27.0 when preparing a release. The release tool stamps the Go CLI, updates the Laravel adapter’s dependency and computes the shared module’s canonical Go checksums before publication. It uses a temporary local Git repository and the Go toolchain’s module archiver. Rerun `bash scripts/release/go-module.sh sync VERSION` after editing the shared module on the release PR.
+Go publication starts with 0.13.0. Use the compiler named in `release/manifest.json` under `go.compiler`. The release tool stamps the CLI, workspace, module requirements and quickstart. Both `set` and `generate` update the internal Go dependencies and compute their canonical module checksums from tracked source. When changing `go.laravel`, update the adapter and counter fixture with Go so their third-party checksums match. Run `php scripts/release/release.php generate` after editing Go sources on the release PR.
 
-The tag preflight checks the adapter dependency and both checksums. The release workflow builds `atoms-go` and `atoms-packager` together on Linux and macOS for amd64 and arm64. It pushes `go/vVERSION` and `go/laravel/vVERSION` at the coordinated commit in one Git transaction, then attaches the archives and `SHA256SUMS` when creating the GitHub release. The release environment needs permission to create these two module tags.
+Pull request CI and the tag preflight verify the versioned Go module checksums. The release workflow builds `atoms-go` and `atoms-packager` together on Linux and macOS for amd64 and arm64. It pushes `go/vVERSION` and `go/laravel/vVERSION` at the coordinated commit in one Git transaction, then attaches the archives and `SHA256SUMS` when creating the GitHub release. The release environment needs permission to create these two module tags.
 
 See the [Go installation and Laravel quickstart](../go/README.md).
 
