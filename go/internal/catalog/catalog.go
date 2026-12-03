@@ -30,7 +30,7 @@ func load() map[string]entry {
 func Message(code string, values ...string) string {
 	e := entries[code]
 	replacements := make([]string, 0, len(values))
-	for i := 0; i < len(values); i += 2 {
+	for i := 0; i+1 < len(values); i += 2 {
 		replacements = append(replacements, "{"+values[i]+"}", values[i+1])
 	}
 	return code + ": " + strings.NewReplacer(replacements...).Replace(e.Message) + " Fix: " + e.Fix

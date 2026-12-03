@@ -2,6 +2,8 @@ package client
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -132,5 +134,56 @@ func TestDestroyAndDeadlineAreNeverRetried(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAttemptLimitsAndRetryAfterBudget(t *testing.T) {
+	calls := 0
+	c := configured(t, func(req *http.Request) (*http.Response, error) {
+		calls++
+		deadline, ok := req.Context().Deadline()
+		if !ok || time.Until(deadline) > 10*time.Second {
+			t.Fatal("attempt missing default deadline")
+		}
+		resp := response(429, `{"error":{"code":"rate_limited"}}`)
+		resp.Header.Set("Retry-After", "300")
+		return resp, nil
+	})
+	_, err := Invoke[int](t.Context(), c, "Counter", "a", "increment")
+	var failure *Error
+	if calls != 1 || !errors.As(err, &failure) || failure.RetryAfter != 5*time.Minute {
+		t.Fatal(calls, err)
+	}
+
+	c.transport = roundTrip(func(*http.Request) (*http.Response, error) { return response(200, `{"result":1}`), nil })
+	c.maxResponseBytes = int64(len(`{"result":1}`))
+	if value, err := Invoke[int](t.Context(), c, "Counter", "a", "read"); err != nil || value != 1 {
+		t.Fatal(value, err)
+	}
+	c.maxResponseBytes--
+	if _, err := Invoke[int](t.Context(), c, "Counter", "a", "read"); !errors.As(err, &failure) || failure.Code != "invalid_response" || failure.Retryable {
+		t.Fatal(err)
+	}
+	c.maxResponseBytes++
+	if _, err := Invoke[bool](t.Context(), c, "Counter", "a", "read"); !errors.As(err, &failure) || failure.Code != "ATOMS-E024" {
+		t.Fatal(err)
+	}
+}
+
+func TestTicketDefaultAndCanonicalCallbackFields(t *testing.T) {
+	c := configured(t, nil)
+	before := time.Now().UnixMilli()
+	ticket, err := c.Ticket("Room", "a", nil, 0)
+	if err != nil || ticket.ExpiresAt < before+60000 || ticket.ExpiresAt > time.Now().UnixMilli()+60000 {
+		t.Fatal(ticket.ExpiresAt, err)
+	}
+	mac := hmac.New(sha256.New, c.keys.callback)
+	mac.Write([]byte("v1\n1\nx\n{}"))
+	signature := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	if !c.keys.VerifyCallback("1", "x", signature, []byte("{}")) || c.keys.VerifyCallback("1", "x", signature[:10]+"\n"+signature[10:], []byte("{}")) {
+		t.Fatal("signature encoding")
+	}
+	if c.keys.BearerToken() == vectorRoot {
+		t.Fatal("root returned by BearerToken")
 	}
 }
