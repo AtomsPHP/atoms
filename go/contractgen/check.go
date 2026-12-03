@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"slices"
 )
 
@@ -94,7 +95,9 @@ func checkKind(expr ast.Expr, want string) error {
 // They may still be used in the definition of a named contract DTO.
 func hasSignatureSyntax(expr ast.Expr) bool {
 	switch t := expr.(type) {
-	case *ast.Ident, *ast.SelectorExpr:
+	case *ast.Ident:
+		return t.IsExported() || (t.Obj == nil && types.Universe.Lookup(t.Name) != nil)
+	case *ast.SelectorExpr:
 		return true
 	case *ast.StarExpr:
 		return hasSignatureSyntax(t.X)

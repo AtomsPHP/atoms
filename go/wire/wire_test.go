@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"reflect"
+	"strconv"
 	"testing"
 )
 
@@ -57,5 +58,24 @@ func TestIntegralRealUsesPlainNumber(t *testing.T) {
 	var integer int64
 	if err := Unmarshal([]byte("100000000000000000000"), &integer); err == nil {
 		t.Fatal("decoded an out-of-range REAL into int64")
+	}
+}
+
+type countedMapKey struct {
+	ordinal int
+	calls   *int
+}
+
+func (k countedMapKey) MarshalText() ([]byte, error) {
+	(*k.calls)++
+	return []byte(strconv.Itoa(k.ordinal)), nil
+}
+
+func TestWideFloatMapCallsTextMarshalerOncePerKey(t *testing.T) {
+	calls := 0
+	in := map[countedMapKey]float64{{1, &calls}: 1e20, {2, &calls}: 1 << 53}
+	got, err := Marshal(in)
+	if err != nil || string(got) != `{"1":100000000000000000000,"2":9007199254740992}` || calls != len(in) {
+		t.Fatalf("encoded %s; key calls %d; error %v", got, calls, err)
 	}
 }

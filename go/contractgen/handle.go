@@ -115,7 +115,7 @@ func HandleWithImports(source []byte, contractImport, typeName, packageName stri
 func typeText(expr ast.Expr, imports map[string]sourceImport, used map[string]bool) (string, error) {
 	switch t := expr.(type) {
 	case *ast.Ident:
-		if types.Universe.Lookup(t.Name) != nil {
+		if t.Obj == nil && types.Universe.Lookup(t.Name) != nil {
 			if kind(t, map[*ast.Object]bool{}) == "unsupported" {
 				break
 			}
