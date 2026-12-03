@@ -20,7 +20,7 @@ func TestIntegerBoundaries(t *testing.T) {
 	}
 }
 func TestMalformedValues(t *testing.T) {
-	for _, input := range []string{`{"$atoms_int64":"-0"}`, `{"$atoms_int64":"1","$atoms_int64":"2"}`, `{"$atoms_int64":"2","x":1}`, `[9223372036854775808]`, `[1e999]`, `[] []`} {
+	for _, input := range []string{`{"$atoms_int64":"-0"}`, `{"$atoms_int64":"1","$atoms_int64":"2"}`, `{"$atoms_int64":"2","x":1}`, `{"$atoms_int64":"9223372036854775808"}`, `[1e999]`, `[] []`} {
 		var result any
 		if Unmarshal([]byte(input), &result) == nil {
 			t.Fatalf("accepted %s", input)
@@ -34,5 +34,28 @@ func TestMalformedValues(t *testing.T) {
 	var object map[string]any
 	if err := Unmarshal([]byte(`{"n":{"$atoms_int64":"9223372036854775807"}}`), &object); err != nil || object["n"] != json.Number("9223372036854775807") {
 		t.Fatal(object, err)
+	}
+}
+
+func TestIntegralRealUsesPlainNumber(t *testing.T) {
+	type Metrics struct {
+		Values map[string][]any `json:"values"`
+	}
+	for _, x := range []float64{1 << 53, -1 << 53, 1 << 63, 1e20, -1e20} {
+		in := struct{ Metrics }{Metrics{map[string][]any{"a": {&x, int64(1 << 53)}}}}
+		b, err := Marshal(in)
+		number, _ := json.Marshal(x)
+		want := `{"values":{"a":[` + string(number) + `,{"$atoms_int64":"9007199254740992"}]}}`
+		if err != nil || string(b) != want {
+			t.Fatalf("%g: %s, %v", x, b, err)
+		}
+		var got float64
+		if err := Unmarshal(number, &got); err != nil || got != x {
+			t.Fatalf("%g: %v, %v", x, got, err)
+		}
+	}
+	var integer int64
+	if err := Unmarshal([]byte("100000000000000000000"), &integer); err == nil {
+		t.Fatal("decoded an out-of-range REAL into int64")
 	}
 }

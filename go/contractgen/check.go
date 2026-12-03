@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/ast"
+	"go/token"
 	"slices"
 )
 
@@ -76,6 +77,9 @@ func checkKind(expr ast.Expr, want string) error {
 	if !slices.Contains([]string{"json", "null", "int", "string", "float", "bool", "list", "map"}, want) {
 		return fmt.Errorf("unknown wire type %q", want)
 	}
+	if !hasSignatureSyntax(expr) {
+		return fmt.Errorf("use a named DTO for %T in a method signature", expr)
+	}
 	actual := kind(expr, map[*ast.Object]bool{})
 	if actual == "unsupported" {
 		return fmt.Errorf("type %T is outside the JSON contract", expr)
@@ -86,12 +90,36 @@ func checkKind(expr ast.Expr, want string) error {
 	return nil
 }
 
+// Anonymous struct and interface declarations cannot be named across packages.
+// They may still be used in the definition of a named contract DTO.
+func hasSignatureSyntax(expr ast.Expr) bool {
+	switch t := expr.(type) {
+	case *ast.Ident, *ast.SelectorExpr:
+		return true
+	case *ast.StarExpr:
+		return hasSignatureSyntax(t.X)
+	case *ast.MapType:
+		return hasSignatureSyntax(t.Value)
+	case *ast.ArrayType:
+		if t.Len != nil {
+			lit, ok := t.Len.(*ast.BasicLit)
+			if !ok || lit.Kind != token.INT {
+				return false
+			}
+		}
+		return hasSignatureSyntax(t.Elt)
+	}
+	return false
+}
+
 // Empty means that determining the representation requires another file or
 // package (or a runtime value for an interface).
 func kind(expr ast.Expr, seen map[*ast.Object]bool) string {
 	switch t := expr.(type) {
 	case *ast.SelectorExpr:
-		return ""
+		if _, ok := t.X.(*ast.Ident); ok && t.Sel.IsExported() {
+			return ""
+		}
 	case *ast.Ident:
 		if t.Obj != nil && !seen[t.Obj] {
 			if decl, ok := t.Obj.Decl.(*ast.TypeSpec); ok {
@@ -115,12 +143,15 @@ func kind(expr ast.Expr, seen map[*ast.Object]bool) string {
 	case *ast.StructType:
 		return "map"
 	case *ast.ArrayType:
+		if kind(t.Elt, seen) == "unsupported" {
+			return "unsupported"
+		}
 		if id, ok := t.Elt.(*ast.Ident); ok && t.Len == nil && (id.Name == "byte" || id.Name == "uint8") {
 			return "string"
 		}
 		return "list"
 	case *ast.MapType:
-		if id, ok := t.Key.(*ast.Ident); ok && id.Name == "string" {
+		if id, ok := t.Key.(*ast.Ident); ok && id.Name == "string" && kind(t.Value, seen) != "unsupported" {
 			return "map"
 		}
 	case *ast.StarExpr:

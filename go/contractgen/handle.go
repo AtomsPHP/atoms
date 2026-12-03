@@ -21,7 +21,14 @@ type sourceImport struct{ path, alias string }
 // Handle generates a constructor New<Type> and an implementation of the interface.
 // A method returns either (T, error) or error. Its positional arguments use JSON types.
 func Handle(source []byte, contractImport, typeName, packageName string) ([]byte, error) {
-	if !token.IsIdentifier(packageName) || !token.IsExported(typeName) {
+	return HandleWithImports(source, contractImport, typeName, packageName, nil)
+}
+
+// HandleWithImports accepts a resolver for the declared name of unaliased imports.
+// A CLI can obtain it from go list in the application's module. For standalone
+// source buffers, use explicit aliases when package names differ from their path.
+func HandleWithImports(source []byte, contractImport, typeName, packageName string, resolve func(string) (string, error)) ([]byte, error) {
+	if packageName == "_" || !token.IsIdentifier(packageName) || !token.IsExported(typeName) || contractImport == "" {
 		return nil, fmt.Errorf("invalid package or interface name")
 	}
 	f, contract, err := parseContract(source, typeName)
@@ -37,10 +44,18 @@ func Handle(source []byte, contractImport, typeName, packageName string) ([]byte
 		name := path.Base(p)
 		if spec.Name != nil {
 			name = spec.Name.Name
+		} else if resolve != nil {
+			name, err = resolve(p)
+			if err != nil {
+				return nil, err
+			}
+		} else if version, err := strconv.Atoi(strings.TrimPrefix(name, "v")); strings.HasPrefix(name, "v") && err == nil && version >= 2 {
+			name = path.Base(path.Dir(p))
 		}
 		imports[name] = sourceImport{p, fmt.Sprintf("atomsdep%d", i)}
 	}
 	used := map[string]bool{}
+	handleName := "atomsHandle" + typeName
 	var methods bytes.Buffer
 	for _, m := range contract.Methods.List {
 		signature, ok := m.Type.(*ast.FuncType)
@@ -74,7 +89,7 @@ func Handle(source []byte, contractImport, typeName, packageName string) ([]byte
 		if len(names) > 0 {
 			args = ", " + strings.Join(names, ", ")
 		}
-		fmt.Fprintf(&methods, "func (h handle) %s(%s) ", method, strings.Join(params, ", "))
+		fmt.Fprintf(&methods, "func (h %s) %s(%s) ", handleName, method, strings.Join(params, ", "))
 		if results.NumFields() == 1 {
 			fmt.Fprintf(&methods, "error { _, err := atomsclient.Invoke[any](h.ctx,h.client,%q,h.id,%q%s); return err }\n", typeName, wire, args)
 		} else {
@@ -92,7 +107,7 @@ func Handle(source []byte, contractImport, typeName, packageName string) ([]byte
 		dep := imports[name]
 		fmt.Fprintf(&b, "%s %q\n", dep.alias, dep.path)
 	}
-	fmt.Fprintf(&b, ")\ntype handle struct {ctx atomsctx.Context;client *atomsclient.Client;id string}\nfunc New%s(ctx atomsctx.Context,c *atomsclient.Client,id string) atomscontract.%s{return handle{ctx,c,id}}\n", typeName, typeName)
+	fmt.Fprintf(&b, ")\ntype %s struct {ctx atomsctx.Context;client *atomsclient.Client;id string}\nfunc New%s(ctx atomsctx.Context,c *atomsclient.Client,id string) atomscontract.%s{return %s{ctx,c,id}}\n", handleName, typeName, typeName, handleName)
 	b.Write(methods.Bytes())
 	return format.Source(b.Bytes())
 }
@@ -101,9 +116,12 @@ func typeText(expr ast.Expr, imports map[string]sourceImport, used map[string]bo
 	switch t := expr.(type) {
 	case *ast.Ident:
 		if types.Universe.Lookup(t.Name) != nil {
+			if kind(t, map[*ast.Object]bool{}) == "unsupported" {
+				break
+			}
 			return t.Name, nil
 		}
-		if t.IsExported() {
+		if t.IsExported() && kind(t, map[*ast.Object]bool{}) != "unsupported" {
 			return "atomscontract." + t.Name, nil
 		}
 	case *ast.ArrayType:
@@ -126,11 +144,12 @@ func typeText(expr ast.Expr, imports map[string]sourceImport, used map[string]bo
 			return "map[string]" + s, err
 		}
 	case *ast.SelectorExpr:
-		if id, ok := t.X.(*ast.Ident); ok {
+		if id, ok := t.X.(*ast.Ident); ok && t.Sel.IsExported() {
 			if dep, found := imports[id.Name]; found {
 				used[id.Name] = true
 				return dep.alias + "." + t.Sel.Name, nil
 			}
+			return "", fmt.Errorf("cannot resolve package %q; give the import an explicit alias", id.Name)
 		}
 	}
 	return "", fmt.Errorf("unsupported method argument or result type %T", expr)
@@ -144,6 +163,9 @@ func parseContract(source []byte, typeName string) (*ast.File, *ast.InterfaceTyp
 	obj := f.Scope.Lookup(typeName)
 	if obj != nil {
 		if spec, ok := obj.Decl.(*ast.TypeSpec); ok {
+			if spec.TypeParams != nil {
+				return nil, nil, fmt.Errorf("generic contract %s is unsupported", typeName)
+			}
 			if contract, ok := spec.Type.(*ast.InterfaceType); ok {
 				return f, contract, nil
 			}
