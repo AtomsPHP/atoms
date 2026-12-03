@@ -6,32 +6,93 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
+
+	"github.com/AtomsPHP/atoms/go/client"
 )
 
-// Prepare a local signing key for Wrangler and the native app. Production
-// commands never read this file. A key already used by either process wins.
-func prepareLocal(ctx context.Context, dir string) error {
-	path := filepath.Join(dir, ".dev.vars")
-	raw, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return err
+// Open nonblocking and without following symlinks: a FIFO or device at this
+// path must not hang the CLI or be read as a secret file.
+func localSecret(dir string) ([]byte, string, error) {
+	file, err := os.OpenFile(filepath.Join(dir, ".dev.vars"), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, "", nil
 	}
-	if fi, err := os.Lstat(path); err == nil && !fi.Mode().IsRegular() {
-		return errors.New("use a regular .dev.vars file in the Worker directory")
+	if err != nil {
+		return nil, "", err
 	}
-	existing := ""
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, "", err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, "", errors.New("use a regular .dev.vars file in the Worker directory")
+	}
+	raw, err := io.ReadAll(file)
+	if err != nil {
+		return nil, "", err
+	}
+	var secret string
 	for _, line := range strings.Split(string(raw), "\n") {
 		key, value, ok := strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "export "), "=")
 		if ok && strings.TrimSpace(key) == "ATOMS_SHARED_SECRET" {
 			var valid bool
-			existing, valid = envValue(strings.TrimSpace(value))
+			secret, valid = envValue(strings.TrimSpace(value))
 			if !valid {
-				return errors.New("invalid ATOMS_SHARED_SECRET in .dev.vars")
+				return nil, "", diagnostic("ATOMS-E105")
+			}
+			if _, err := client.DeriveKeys(secret); err != nil {
+				return nil, "", err
 			}
 		}
+	}
+	return raw, strings.TrimSpace(secret), nil
+}
+
+func printToken(dir string, out io.Writer) error {
+	secret := strings.TrimSpace(os.Getenv("ATOMS_SHARED_SECRET"))
+	if secret == "" {
+		var err error
+		_, secret, err = localSecret(dir)
+		if err != nil {
+			return err
+		}
+	}
+	keys, err := client.DeriveKeys(secret)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, keys.BearerToken())
+	return err
+}
+
+// Shared roots are 44 base64 characters plus optional surrounding whitespace.
+// Bound the stdin read independently of Wrangler's free-form secret bindings.
+func readSharedSecret(stdin io.Reader) (string, error) {
+	const maxInput = 4096
+	data, err := io.ReadAll(io.LimitReader(stdin, maxInput+1))
+	if err != nil {
+		return "", err
+	}
+	if len(data) > maxInput {
+		return "", diagnostic("ATOMS-E105")
+	}
+	value := strings.Trim(string(data), " \t\r\n\v\f")
+	_, err = client.DeriveKeys(value)
+	return value, err
+}
+
+// A signing key already in use by either process wins.
+func prepareLocal(ctx context.Context, dir string) error {
+	path := filepath.Join(dir, ".dev.vars")
+	raw, existing, err := localSecret(dir)
+	if err != nil {
+		return err
 	}
 	value := strings.TrimSpace(os.Getenv("ATOMS_SHARED_SECRET"))
 	if existing != "" {
@@ -47,9 +108,8 @@ func prepareLocal(ctx context.Context, dir string) error {
 		}
 		value = base64.StdEncoding.EncodeToString(random[:])
 	}
-	decoded, err := base64.StdEncoding.Strict().DecodeString(value)
-	if err != nil || len(decoded) != 32 {
-		return errors.New("ATOMS_SHARED_SECRET must be base64 of 32 bytes")
+	if _, err := client.DeriveKeys(value); err != nil {
+		return err
 	}
 	if existing != "" {
 		return nil

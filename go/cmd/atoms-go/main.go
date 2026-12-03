@@ -34,6 +34,8 @@ const usage = `Usage: atoms-go <command> [options]
   rollback --env NAME VERSION    Restore a Worker version
   secrets --env NAME list        List Worker secret bindings
   secrets --env NAME put KEY     Read a Worker secret binding from stdin
+  secrets --env NAME delete KEY  Remove a Worker secret binding
+  token [--worker-dir DIR]       Print the derived invocation bearer
   version                        Print the release version
 `
 
@@ -69,9 +71,9 @@ func run(ctx context.Context, args []string) error {
 	var artifacts []string
 	switch command {
 	case "init", "make", "generate", "validate", "build":
-	case "stage", "dev", "deploy", "status", "rollback", "secrets":
+	case "stage", "dev", "deploy", "status", "rollback", "secrets", "token":
 		flags.StringVar(&workerDir, "worker-dir", "atoms-worker", "installed Worker directory")
-		if command != "stage" {
+		if command != "stage" && command != "token" {
 			def := ""
 			if command == "dev" {
 				def = "local"
@@ -99,6 +101,16 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	pos := flags.Args()
+	workerDir = strings.TrimSpace(workerDir)
+	if workerDir == "" {
+		workerDir = "atoms-worker"
+	}
+	if command == "token" {
+		if len(pos) != 0 {
+			return errors.New("token takes no arguments")
+		}
+		return printToken(workerDir, os.Stdout)
+	}
 	if command == "validate" && len(pos) > 0 {
 		for _, path := range pos {
 			if err := packager(ctx, "validate", path); err != nil {
@@ -148,10 +160,15 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 
+	environment = strings.TrimSpace(environment)
+	if environment == "" && command == "dev" {
+		environment = "local"
+	}
 	target, ok := project.Environments[environment]
 	if !ok || !bindingEnvironment.MatchString(environment) {
 		return diagnostic("ATOMS-E070", "reason", "select an environment declared in atoms.json with --env")
 	}
+	target.WorkerName = strings.TrimSpace(target.WorkerName)
 	if target.WorkerName == "" {
 		return diagnostic("ATOMS-E070", "reason", "worker_name is required")
 	}
@@ -159,74 +176,58 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	vars, err := readEnvironment(".env.atoms." + environment)
+	if err != nil {
+		return err
+	}
+	w := newWorker(dir, environment, target, vars)
+	if command != "dev" && command != "deploy" {
+		return w.operation(ctx, target.WorkerName, command, pos)
+	}
+	if len(pos) != 0 {
+		return fmt.Errorf("%s takes no positional arguments", command)
+	}
+	if command == "dev" && (port < 1 || port > 65535) {
+		return errors.New("--port must be between 1 and 65535")
+	}
 	return withLock(dir, func() error {
-		worker, cleanup, err := configuredWorker(ctx, dir, environment, target, callback)
+		cleanup, err := w.configure(ctx, target, callback, command)
 		if err != nil {
 			return err
 		}
 		defer cleanup()
-		if command == "dev" || command == "deploy" {
-			if len(pos) != 0 {
-				return fmt.Errorf("%s takes no positional arguments", command)
+		files := artifacts
+		if len(files) == 0 {
+			guests, err := project.guests()
+			if err != nil {
+				return err
 			}
-			files := artifacts
-			if len(files) == 0 {
-				guests, err := project.guests()
-				if err != nil {
-					return err
-				}
-				files, err = project.compile(ctx, guests, true)
-				if err != nil {
-					return err
-				}
-			}
-			if err := stage(ctx, dir, files); err != nil {
+			files, err = project.compile(ctx, guests, true)
+			if err != nil {
 				return err
 			}
 		}
-		var argv []string
-		switch command {
-		case "dev":
-			if port < 1 || port > 65535 {
-				return errors.New("--port must be between 1 and 65535")
-			}
+		if err := stage(ctx, dir, files); err != nil {
+			return err
+		}
+		if command == "dev" {
 			if err := prepareLocal(ctx, dir); err != nil {
 				return err
 			}
-			argv = []string{"dev", "--port", fmt.Sprint(port)}
-		case "deploy":
-			argv = []string{"deploy"}
-			if dryRun {
-				argv = append(argv, "--dry-run")
-			}
-			if outputDir != "" {
-				out, err := filepath.Abs(outputDir)
-				if err != nil {
-					return err
-				}
-				argv = append(argv, "--outdir", out)
-			}
-		case "status":
-			if len(pos) != 0 {
-				return errors.New("status takes no positional arguments")
-			}
-			argv = []string{"versions", "list", "--json"}
-		case "rollback":
-			if len(pos) != 1 || strings.HasPrefix(pos[0], "-") {
-				return errors.New("rollback requires a version ID")
-			}
-			argv = []string{"rollback", pos[0], "--yes"}
-		case "secrets":
-			switch {
-			case slices.Equal(pos, []string{"list"}):
-				argv = []string{"secret", "list", "--format", "json"}
-			case len(pos) == 2 && pos[0] == "put" && bindingName.MatchString(pos[1]):
-				argv = []string{"secret", "put", pos[1]}
-			default:
-				return errors.New("use secrets --env NAME list or secrets --env NAME put KEY")
-			}
+			return w.run(ctx, []string{"dev", "--port", fmt.Sprint(port)}, os.Stdin)
 		}
-		return worker.run(ctx, argv)
+		argv := []string{"deploy"}
+		if dryRun {
+			argv = append(argv, "--dry-run")
+		}
+		if outputDir != "" {
+			out, err := filepath.Abs(outputDir)
+			if err != nil {
+				return err
+			}
+			argv = append(argv, "--outdir", out)
+		}
+		return w.run(ctx, argv, os.Stdin)
 	})
 }
 
@@ -258,7 +259,7 @@ func packager(ctx context.Context, args ...string) error {
 		path = filepath.Join(filepath.Dir(bin), "atoms-packager")
 	}
 	cmd := plainCommand(ctx, path, args...)
-	cmd.Stdout = os.Stdout
+	cmd.Stdout = os.Stderr
 	if err := cmd.Run(); err != nil {
 		return diagnostic("ATOMS-E042", "reason", fmt.Sprintf("shared atoms-packager %s: %v", args[0], err))
 	}

@@ -55,14 +55,14 @@ import (
 
     "github.com/AtomsPHP/atoms/go/sdk"
     "github.com/AtomsPHP/atoms/go/sdk/harness"
-    _ "github.com/mattn/go-sqlite3"
+    _ "modernc.org/sqlite"
 )
 
 //go:embed migrations/001_counter.sql
 var initialMigration string
 
 func TestCounterPersistsAcrossCalls(t *testing.T) {
-    db, err := sql.Open("sqlite3", ":memory:")
+    db, err := sql.Open("sqlite", ":memory:")
     if err != nil { t.Fatal(err) }
     defer db.Close()
     host, err := harness.Open(db, sdk.Identity{Type: %q, ID: "test"}, []string{initialMigration}, nil)

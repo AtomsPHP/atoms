@@ -48,7 +48,7 @@ npm exec --yes --package="@atomsphp/runtime-cloudflare@$version" -- atoms-runtim
 npm ci --prefix atoms-worker
 ```
 
-The generated `atoms/counter/contract/contract.go` declares `Increment(by int64) (int64, error)`. The guest implements it in `atoms/counter/guest.go`. Its initial migration creates the counter row. The generated native test runs that same migration using SQLite and checks that two calls return 2 and 4. `atoms-go generate` writes the handle in `atoms/counter/handle/handle.gen.go`. Commit the handle, descriptor, migrations, guest and Worker scaffold. See the [guest SDK](sdk/README.md) for transactions, host operations and lifecycle hooks. Add `.atoms/` to the application’s gitignore.
+The generated `atoms/counter/contract/contract.go` declares `Increment(by int64) (int64, error)`. The guest implements it in `atoms/counter/guest.go`. Its initial migration creates the counter row. The generated native test runs that same migration using SQLite and checks that two calls return 2 and 4. `atoms-go generate` writes the handle in `atoms/counter/handle/handle.gen.go`. Commit the handle, descriptor, migrations, guest and Worker scaffold. See the [guest SDK](sdk/README.md) for transactions, host operations and lifecycle hooks. `atoms-go init` adds `/.atoms/` and `/.env.atoms.*` to the application’s `.gitignore`.
 
 In `bootstrap/app.go`, import `laravelatoms "github.com/AtomsPHP/atoms/go/laravel"`. Add `laravelatoms.Package{}` to `laravel.Options.Packages`. Set the `Bare` member of `laravel.Routes` to `routes.Counters`. Create `routes/counters.go` in the starter’s `app` module.
 
@@ -96,7 +96,7 @@ In a second terminal in the app root, start Laravel. The starter’s memory driv
 set -a
 . ./atoms-worker/.dev.vars
 set +a
-export APP_ENV=local APP_URL=http://127.0.0.1:8000
+export APP_ENV=local APP_URL=http://127.0.0.1:8000 ATOMS_ENDPOINT=http://127.0.0.1:8787
 export APP_KEY="base64:$(openssl rand -base64 32)"
 export CACHE_STORE=memory SESSION_DRIVER=memory QUEUE_CONNECTION=sync
 export FEATURE_STORE=memory WORKFLOW_STORE=memory
@@ -124,7 +124,7 @@ atoms-go deploy --env production --bundle "$artifact" --dry-run --outdir .atoms/
 
 For multiple guests, pass each artifact to `validate` or `stage` and repeat `--bundle` on `dev` or `deploy`. Omitting `--bundle` builds all guests declared under `paths.atoms`.
 
-Set `environments.production.worker_name`, `account_id`, `custom_domains` and `callback_url` in `atoms.json`. The callback URL should point to the application’s signed HTTPS callback route, normally `/atoms/callback`. Set the same 32-byte base64 signing secret in the app and Worker. Configure the app’s `ATOMS_ENDPOINT` to its Worker URL. Credentials for Wrangler can come from the shell, `.env.atoms.production`, or its own login session. `secrets put` reads the exact Worker binding value from stdin.
+Set `environments.production.worker_name`, `account_id`, `custom_domains` and `callback_url` in `atoms.json`. The callback URL should point to the application’s signed HTTPS callback route, normally `/atoms/callback`. Set the same base64-encoded 32-byte signing key in the app and Worker. Never send `ATOMS_SHARED_SECRET` to the Worker in a request or use it as a bearer token. For authenticated requests, `atoms-go token` prints the derived bearer using the environment or the local Worker’s `.dev.vars`. Configure the app’s `ATOMS_ENDPOINT` to its Worker URL. Credentials for Wrangler can come from the shell, `.env.atoms.production`, or its own login session. `secrets put` reads the exact Worker binding value from stdin.
 
 ```sh
 atoms-go deploy --env production
@@ -133,6 +133,8 @@ atoms-go secrets --env production list
 atoms-go status --env production
 atoms-go rollback --env production VERSION_ID
 ```
+
+To finish key rotation after the overlap period, run `atoms-go secrets --env production delete ATOMS_SHARED_SECRET_PREVIOUS` and remove the previous key from the application.
 
 Rollback selects a previous Worker version. Existing SQLite migrations and data persist. Keep new migrations compatible with the earlier version’s queries throughout your rollback window.
 

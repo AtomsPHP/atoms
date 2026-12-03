@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,11 +24,12 @@ const tinygoVersion = "0.45.0"
 const profile = "tinygo-reactor-v1"
 
 type environment struct {
-	WorkerName    string   `json:"worker_name"`
-	CallbackURL   string   `json:"callback_url,omitempty"`
-	CustomDomains []string `json:"custom_domains,omitempty"`
-	Debug         bool     `json:"debug_endpoints,omitempty"`
-	Account       string   `json:"account_id,omitempty"`
+	Routes        json.RawMessage `json:"routes,omitempty"`
+	WorkerName    string          `json:"worker_name"`
+	CallbackURL   string          `json:"callback_url,omitempty"`
+	CustomDomains []string        `json:"custom_domains,omitempty"`
+	Debug         bool            `json:"debug_endpoints,omitempty"`
+	Account       string          `json:"account_id,omitempty"`
 }
 
 type project struct {
@@ -83,13 +85,49 @@ func initProject() error {
 	if err != nil {
 		return err
 	}
+	if err := ignoreLocalFiles(); err != nil {
+		return err
+	}
 	return copyTo("atoms.json", strings.NewReader(string(data)+"\n"))
+}
+
+func ignoreLocalFiles() error {
+	const path = ".gitignore"
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	var appendRules strings.Builder
+	for _, rule := range []string{"/.atoms/", "/.env.atoms.*"} {
+		if !slices.Contains(lines, rule) {
+			appendRules.WriteString(rule + "\n")
+		}
+	}
+	if appendRules.Len() == 0 {
+		return nil
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	addition := appendRules.String()
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		addition = "\n" + addition
+	}
+	_, err = file.WriteString(addition)
+	return errors.Join(err, file.Close())
 }
 
 func loadProject() (*project, error) {
 	var p project
 	if err := decodeFile("atoms.json", &p); err != nil {
 		return nil, diagnostic("ATOMS-E070", "reason", err.Error())
+	}
+	for name, env := range p.Environments {
+		if len(env.Routes) != 0 {
+			return nil, diagnostic("ATOMS-E070", "reason", "environments."+name+".routes is unsupported; use custom_domains")
+		}
 	}
 	if !filepath.IsLocal(p.Paths.Atoms) {
 		return nil, diagnostic("ATOMS-E070", "reason", "paths.atoms must reference a directory within the application module")
@@ -205,7 +243,7 @@ func (p *project) compile(ctx context.Context, guests []guest, persist bool) ([]
 		}
 		wasm := filepath.Join(tmp, "guest.wasm")
 		cmd := plainCommand(ctx, "tinygo", "build", "-target="+target, "-trimpath", "-no-debug", "-o", wasm, main)
-		cmd.Stdout = os.Stdout
+		cmd.Stdout = os.Stderr
 		if err := cmd.Run(); err != nil {
 			return nil, diagnostic("ATOMS-E042", "reason", "TinyGo compilation failed for "+g.name+": "+err.Error())
 		}

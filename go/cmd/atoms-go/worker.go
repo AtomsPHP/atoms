@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,8 +22,10 @@ var configScript string
 type worker struct {
 	dir     string
 	config  string
-	account string
-	token   string
+	account setting
+	token   setting
+	env     string
+	vars    map[string]string
 }
 
 func withLock(dir string, fn func() error) error {
@@ -44,80 +48,195 @@ func withLock(dir string, fn func() error) error {
 	return fn()
 }
 
-func configuredWorker(ctx context.Context, dir, env string, settings environment, callback string) (worker, func(), error) {
+type setting struct{ value, source string }
+
+func (w worker) lookup(key string) setting {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return setting{value, "caller environment: " + key}
+	}
+	if value := strings.TrimSpace(w.vars[key]); value != "" {
+		return setting{value, ".env.atoms." + w.env + ": " + key}
+	}
+	return setting{}
+}
+
+func newWorker(dir, env string, settings environment, vars map[string]string) worker {
+	w := worker{dir: dir, env: env, vars: vars}
+	w.account = w.lookup("CLOUDFLARE_ACCOUNT_ID")
+	if w.account.value == "" && strings.TrimSpace(settings.Account) != "" {
+		w.account = setting{strings.TrimSpace(settings.Account), "atoms.json"}
+	}
+	w.token = w.lookup("CLOUDFLARE_API_TOKEN")
+	return w
+}
+
+func (w worker) callback(flag, file, command string) (setting, error) {
+	if value := strings.TrimSpace(flag); value != "" {
+		return setting{value, "--callback-url"}, nil
+	}
+	if value := w.lookup("ATOMS_CALLBACK_URL"); value.value != "" {
+		return value, nil
+	}
+	file = strings.TrimSpace(file)
+	if !strings.Contains(file, "${") {
+		if file == "" {
+			return setting{}, nil
+		}
+		return setting{file, "atoms.json"}, nil
+	}
+	key, start := strings.CutPrefix(file, "${")
+	key, end := strings.CutSuffix(key, "}")
+	if !start || !end || !bindingName.MatchString(key) {
+		return setting{}, diagnostic("ATOMS-E070", "reason", "callback_url must be a URL or a single variable reference")
+	}
+	value := w.lookup(key)
+	if value.value == "" {
+		if command != "dev" {
+			return setting{}, diagnostic("ATOMS-E070", "reason", "callback_url requires "+key)
+		}
+		return setting{source: "atoms.json: " + key + " is unset"}, nil
+	}
+	return value, nil
+}
+
+func (w worker) helper(ctx context.Context, mode string, input any) ([]byte, error) {
+	data, err := json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	cmd := plainCommand(ctx, "node", "-e", configScript, mode)
+	cmd.Dir = w.dir
+	cmd.Stdin = strings.NewReader(string(data))
+	out, err := cmd.Output()
+	if err == nil {
+		return out, nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 70 {
+		return nil, diagnostic("ATOMS-E070", "reason", "callback URL must use HTTPS or loopback HTTP")
+	}
+	if errors.As(err, &exit) && exit.ExitCode() == 77 {
+		name, _ := input.(string)
+		return nil, diagnostic("ATOMS-E077", "key", name, "name", name, "reason", "reserved credential or config access policy")
+	}
+	return nil, diagnostic("ATOMS-E076", "environment", w.env, "reason", "cannot use the installed Worker configuration or pinned Wrangler")
+}
+
+func (w *worker) configure(ctx context.Context, settings environment, flag, command string) (func(), error) {
 	var stamp struct{ Package, Version string }
-	err := decodeFile(filepath.Join(dir, "atoms-runtime.json"), &stamp)
+	err := decodeFile(filepath.Join(w.dir, "atoms-runtime.json"), &stamp)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, diagnostic("ATOMS-E076", "environment", w.env, "reason", "missing atoms-runtime.json in "+w.dir)
+	}
 	if err != nil || stamp.Package != "@atomsphp/runtime-cloudflare" || stamp.Version != version {
-		return worker{}, nil, diagnostic("ATOMS-E108", "dir", dir, "package", "@atomsphp/runtime-cloudflare", "found", stamp.Version,
-			"expected", version, "command", "atoms-runtime-cloudflare upgrade atoms-worker")
+		return nil, diagnostic("ATOMS-E108", "dir", w.dir, "package", "@atomsphp/runtime-cloudflare", "found", stamp.Version, "expected", version,
+			"command", fmt.Sprintf("npm exec --yes --package=@atomsphp/runtime-cloudflare@%s -- atoms-runtime-cloudflare upgrade '%s'", version, strings.ReplaceAll(w.dir, "'", "'\\''")))
 	}
-	configVars, err := readEnvironment(".env.atoms." + env)
+	callback, err := w.callback(flag, settings.CallbackURL, command)
 	if err != nil {
-		return worker{}, nil, err
+		return nil, err
 	}
-	lookup := func(key string) string {
-		if v := os.Getenv(key); v != "" {
-			return v
-		}
-		return configVars[key]
+	settings.CallbackURL = callback.value
+	for i, host := range settings.CustomDomains {
+		settings.CustomDomains[i] = strings.TrimSpace(host)
 	}
-	if callback == "" {
-		callback = lookup("ATOMS_CALLBACK_URL")
-	}
-	if callback == "" {
-		callback = settings.CallbackURL
-		if strings.Contains(callback, "${") {
-			key, ok := strings.CutPrefix(callback, "${")
-			key, closed := strings.CutSuffix(key, "}")
-			if !ok || !closed || !bindingName.MatchString(key) {
-				return worker{}, nil, errors.New("invalid callback_url placeholder")
-			}
-			callback = lookup(key)
-			if callback == "" {
-				return worker{}, nil, fmt.Errorf("callback_url requires %s", key)
-			}
-		}
-	}
-	settings.CallbackURL = callback
-	input, err := json.Marshal(settings)
+	cfg, err := w.helper(ctx, "config", settings)
 	if err != nil {
-		return worker{}, nil, err
-	}
-	cmd := plainCommand(ctx, "node", "-e", configScript)
-	cmd.Dir = dir
-	cmd.Stdin = strings.NewReader(string(input))
-	cfg, err := cmd.Output()
-	if err != nil {
-		return worker{}, nil, diagnostic("ATOMS-E076", "environment", env, "reason", "cannot derive Worker config from the installed Wrangler and worker files")
+		return nil, err
 	}
 	if !json.Valid(cfg) {
-		return worker{}, nil, errors.New("invalid config from Wrangler")
+		return nil, errors.New("invalid config from Wrangler")
 	}
-	file, err := os.CreateTemp(dir, ".wrangler.atoms-*.json")
+	fmt.Fprintf(os.Stderr, "Environment: %s\n  Worker: %s (atoms.json)\n", w.env, settings.WorkerName)
+	printSetting := func(label string, value setting, fallback string) {
+		if value.source == "" {
+			fmt.Fprintf(os.Stderr, "  %s: %s\n", label, fallback)
+			return
+		}
+		fmt.Fprintf(os.Stderr, "  %s: %s (%s)\n", label, value.value, value.source)
+	}
+	printSetting("Account", w.account, "Wrangler default")
+	token := w.token
+	if token.value != "" {
+		token.value = "(hidden)"
+	}
+	printSetting("API token", token, "Wrangler credentials")
+	if callback.value == "" {
+		fmt.Fprintln(os.Stderr, "Warning: callbacks are unavailable")
+		callback.value = "unavailable"
+	}
+	printSetting("Callback", callback, "unavailable")
+	fmt.Fprintf(os.Stderr, "  Debug endpoints: %t (atoms.json)\n  Custom domains: %v (atoms.json)\n", settings.Debug, settings.CustomDomains)
+	file, err := os.CreateTemp(w.dir, ".wrangler.atoms-*.json")
 	if err != nil {
-		return worker{}, nil, err
+		return nil, err
 	}
 	cleanup := func() { os.Remove(file.Name()) }
 	_, err = file.Write(cfg)
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
+	if err = errors.Join(err, file.Close()); err != nil {
 		cleanup()
-		return worker{}, nil, err
+		return nil, err
 	}
-	account := lookup("CLOUDFLARE_ACCOUNT_ID")
-	if account == "" {
-		account = settings.Account
-	}
-	return worker{dir, file.Name(), account, lookup("CLOUDFLARE_API_TOKEN")}, cleanup, nil
+	w.config = file.Name()
+	fmt.Fprintln(os.Stderr, "Wrangler configuration:", w.config)
+	return cleanup, nil
 }
 
-func (w worker) run(ctx context.Context, args []string) error {
-	args = append(args, "--config", w.config)
+func (w worker) operation(ctx context.Context, name, command string, pos []string) error {
+	var args []string
+	var stdin io.Reader
+	mode := "pin"
+	var check any
+	switch command {
+	case "status":
+		if len(pos) != 0 {
+			return errors.New("status takes no arguments")
+		}
+		args = []string{"versions", "list", "--json"}
+	case "rollback":
+		if len(pos) != 1 || pos[0] == "" || strings.HasPrefix(pos[0], "-") {
+			return errors.New("rollback requires a version ID")
+		}
+		args = []string{"rollback", pos[0], "--yes"}
+	case "secrets":
+		switch {
+		case slices.Equal(pos, []string{"list"}):
+			args = []string{"secret", "list", "--format", "json"}
+		case len(pos) == 2 && pos[0] == "put" && bindingName.MatchString(pos[1]):
+			args = []string{"secret", "put", pos[1]}
+			stdin = os.Stdin
+			switch pos[1] {
+			case "ATOMS_SHARED_SECRET", "ATOMS_SHARED_SECRET_PREVIOUS":
+				secret, err := readSharedSecret(stdin)
+				if err != nil {
+					return err
+				}
+				stdin = strings.NewReader(secret)
+			default:
+				mode, check = "secret", pos[1]
+			}
+		case len(pos) == 2 && pos[0] == "delete" && bindingName.MatchString(pos[1]):
+			if pos[1] == "ATOMS_SHARED_SECRET" {
+				return errors.New("the current shared secret is required; only delete the previous key after rotation")
+			}
+			args = []string{"secret", "delete", pos[1]}
+		default:
+			return errors.New("use secrets --env NAME list, put KEY or delete KEY")
+		}
+	}
+	if _, err := w.helper(ctx, mode, check); err != nil {
+		return err
+	}
+	return w.run(ctx, append(args, "--name", name), stdin)
+}
+
+func (w worker) run(ctx context.Context, args []string, stdin io.Reader) error {
+	if w.config != "" {
+		args = append(args, "--config", w.config)
+	}
 	cmd := plainCommand(ctx, filepath.Join(w.dir, "node_modules", ".bin", "wrangler"), args...)
 	cmd.Dir = w.dir
-	cmd.Stdin, cmd.Stdout = os.Stdin, os.Stdout
+	cmd.Stdin, cmd.Stdout = stdin, os.Stdout
 	// The pinned Wrangler launcher forwards SIGTERM to its Node process, which
 	// shuts down workerd. Killing the launcher leaves the child holding the port.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
@@ -126,15 +245,21 @@ func (w worker) run(ctx context.Context, args []string) error {
 	// caller. Resolved .env.atoms values are passed only to this process.
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
+		if key == "CLOUDFLARE_ACCOUNT_ID" || key == "CLOUDFLARE_API_TOKEN" {
+			continue
+		}
 		if strings.HasPrefix(key, "CLOUDFLARE_") || strings.HasPrefix(key, "CF_") {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	if w.account != "" {
-		cmd.Env = append(cmd.Env, "CLOUDFLARE_ACCOUNT_ID="+w.account)
+	if w.account.value != "" {
+		cmd.Env = append(cmd.Env, "CLOUDFLARE_ACCOUNT_ID="+w.account.value)
 	}
-	if w.token != "" {
-		cmd.Env = append(cmd.Env, "CLOUDFLARE_API_TOKEN="+w.token)
+	if w.token.value != "" {
+		cmd.Env = append(cmd.Env, "CLOUDFLARE_API_TOKEN="+w.token.value)
+	}
+	if strings.TrimSpace(os.Getenv("CI")) == "" {
+		cmd.Env = append(cmd.Env, "CI=true")
 	}
 	if os.Getenv("WRANGLER_SEND_METRICS") == "" {
 		cmd.Env = append(cmd.Env, "WRANGLER_SEND_METRICS=false")
