@@ -44,6 +44,11 @@ jobs:
           cache: npm
           cache-dependency-path: cloudflare/worker/package-lock.json
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
       - id: manifest
         name: Read and verify release manifest
         shell: bash
@@ -94,14 +99,11 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-go@v6
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          go-version: '1.27.0'
-          cache: false
       - name: Verify the coordinated Go module requirement and checksums
         if: startsWith(github.ref, 'refs/tags/')
-        run: bash scripts/release/go-module.sh check "${{ steps.manifest.outputs.version }}"
+        env:
+          RELEASE_VERSION: ${{ steps.manifest.outputs.version }}
+        run: bash scripts/release/go-module.sh check "$RELEASE_VERSION"
 
       - name: Validate Composer split artifacts
         run: php scripts/release/release.php validate-splits
@@ -321,18 +323,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.27.0'
+          go-version-file: go/go.mod
           cache: false
-      - name: Build Go CLI and shared static packager
+      - name: Install the native Linux musl linker
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y musl-tools
+      - name: Build CLI and packager archive
         shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist/bin
-          (cd go && go build -trimpath -o ../dist/bin/atoms-go ./cmd/atoms-go)
-          (cd rust && cargo build --release --locked --bin atoms-packager)
-          cp rust/target/release/atoms-packager dist/bin/
-          cp LICENSE dist/bin/
-          tar -czf "dist/atoms-go-$GITHUB_REF_NAME-${{ matrix.target }}.tar.gz" -C dist/bin .
+        env:
+          TARGET: ${{ matrix.target }}
+        run: bash scripts/release/package-go-cli.sh "$GITHUB_REF_NAME" "$TARGET" dist
       - uses: actions/upload-artifact@v4
         with:
           name: go-cli-${{ matrix.target }}
