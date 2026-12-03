@@ -17,6 +17,7 @@ parked inside a SQLite-backed Durable Object.
 
 | Directory | What it is | Guidance |
 |---|---|---|
+| `go/` | Laravel for Go adapter, native client, TinyGo guest SDK, harness and CLI | `go/README.md`, `go/sdk/README.md`, `cloudflare/docs/runtime-spec.md` |
 | `rust/` | Laravel for Rust adapter, native client, guest SDK, Wasm packager and acceptance fixtures | `rust/README.md`, `cloudflare/docs/runtime-spec.md` §Rust Wasm guest ABI 1 |
 | `packages/` | The eight MIT PHP packages: `atoms/{core,client,laravel,symfony,testing,phpstan-rules,cli,database-illuminate}` | `docs/conventions.md` (normative) |
 | `cloudflare/` | The Worker runtime: `worker/` (host JS, `Atoms\Cf\` guest runtime, fixtures, conformance suite), `docs/` (runtime spec + PDO matrix), `corresponding-source/`, the licence files | `cloudflare/README.md`, `cloudflare/docs/runtime-spec.md` |
