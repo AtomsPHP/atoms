@@ -21,6 +21,16 @@ go version
 tinygo version
 ```
 
+Before the first release, review builds provide the Linux amd64 archive, matching npm runtime tarball and checksums. Download the CI artifacts for the specific pull request commit and verify them in an empty directory.
+
+```sh
+gh run download RUN_ID --repo AtomsPHP/atoms --name atoms-go-linux-amd64 --dir ./atoms-review
+(cd atoms-review && sha256sum --check SHA256SUMS)
+tar -xzf atoms-review/atoms-go-*-linux-amd64.tar.gz -C "$HOME/.local/bin" ./atoms-go ./atoms-packager
+```
+
+Install both Go modules using the review commit in place of `v$version` below. For the Worker, set the `--package` argument to the absolute path of the downloaded `atomsphp-runtime-cloudflare-*.tgz`.
+
 Release downloads begin with the coordinated Go release. For development builds, `ATOMS_PACKAGER_BIN` can point to the corresponding installed packager binary.
 
 ## Create a counter

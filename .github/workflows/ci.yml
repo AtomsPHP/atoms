@@ -38,6 +38,23 @@ jobs:
           npm ci --prefix cloudflare/worker
       - name: Test versioned modules, generated handles and Wrangler packaging
         run: bash go/tests/cli.sh
+      - name: Package the Linux CLI and matching Worker for review
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/atoms-go-bin" dist
+          (cd go && go build -trimpath -o "$RUNNER_TEMP/atoms-go-bin/atoms-go" ./cmd/atoms-go)
+          cp rust/target/debug/atoms-packager LICENSE "$RUNNER_TEMP/atoms-go-bin/"
+          tar -czf "dist/atoms-go-$GITHUB_SHA-linux-amd64.tar.gz" -C "$RUNNER_TEMP/atoms-go-bin" .
+          cp cloudflare/worker/dist/atomsphp-runtime-cloudflare-*.tgz dist/
+          (cd dist && sha256sum *.tar.gz *.tgz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: atoms-go-linux-amd64
+          path: dist/
+          if-no-files-found: error
 
   laravel-rust:
     name: Laravel for Rust and Rust guest ABI
