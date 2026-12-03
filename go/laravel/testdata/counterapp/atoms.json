@@ -1,0 +1,5 @@
+{
+  "project":"go-counter",
+  "paths":{"atoms":"atoms"},
+  "environments":{"local":{"worker_name":"go-counter-local","debug_endpoints":true}}
+}

@@ -1,6 +1,6 @@
 module github.com/AtomsPHP/atoms/go
 
-go 1.27
+go 1.27.0
 
 require modernc.org/sqlite v1.62.0
 

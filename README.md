@@ -1,6 +1,6 @@
 # Atoms
 
-Atoms lets you deploy PHP objects as persistent, hibernatable servers. Each Atom has its own SQLite database and can communicate with clients over WebSockets.
+Atoms lets you deploy persistent objects written in PHP, Rust or Go. Each Atom has its own SQLite database and can communicate with clients over WebSockets.
 
 Atoms bundles your Atom classes and their dependencies with a WebAssembly-based PHP runtime. Each Atom instance runs in its own Cloudflare Durable Object.
 
@@ -28,6 +28,8 @@ $count = Atoms::get(GameRoom::class, 'room-42')->join('ada');
 
 ## Getting started
 
+For Laravel applications written in Go, the [Go quickstart](go/README.md) walks through calling a typed guest from a native handler, running it locally and deploying with `atoms-go`. The [guest SDK guide](go/sdk/README.md) covers transactions, callbacks, alarms and WebSockets.
+
 Atoms is pre-1.0 and self-hosted: you deploy the Worker runtime to your own Cloudflare account. It ships with adapters for Laravel and Symfony, and can also be used from plain PHP.
 
 In a Laravel app, install the packages and scaffold the Worker directory:
@@ -52,10 +54,12 @@ For full setup guides (Laravel, Symfony, and plain PHP), WebSockets, callbacks, 
 
 ## Project structure
 
-This monorepo contains both the PHP framework packages and the Cloudflare Worker runtime.
+This monorepo contains the native clients, framework adapters, guest SDKs and shared Cloudflare Worker runtime.
 
 | Directory | Description |
 |---|---|
+| [`go/`](go/) | Go client, Laravel adapter, TinyGo guest SDK, harness and CLI |
+| [`rust/`](rust/) | Rust client, Laravel adapter, guest SDK and shared Wasm packager |
 | [`packages/`](packages/) | The PHP packages published to Packagist |
 | [`cloudflare/`](cloudflare/) | The Cloudflare Worker runtime, runtime spec, and conformance suite |
 | [`examples/`](examples/) | Sample Laravel and plain-PHP applications |

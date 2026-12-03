@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.27.0'
+          go-version-file: go/go.mod
           cache-dependency-path: go/laravel/go.sum
       - uses: shivammathur/setup-php@v2
         with:
@@ -28,6 +28,69 @@ jobs:
         env:
           ATOMS_CALLBACK_CORPUS: '1'
         run: go test -race ./go/... ./go/laravel/...
+
+  laravel-go:
+    name: Laravel for Go and TinyGo reactor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/laravel/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cloudflare/worker/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, curl, dom, mbstring
+          coverage: none
+      - name: Install pinned toolchains and dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          tinygo=$(jq -er .go.tinygo release/manifest.json)
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/tinygo.tgz" \
+            "https://github.com/tinygo-org/tinygo/releases/download/v${tinygo}/tinygo${tinygo}.linux-amd64.tar.gz"
+          echo "a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8  $RUNNER_TEMP/tinygo.tgz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/tinygo.tgz"
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+          composer install --no-interaction --no-progress
+          sudo apt-get update -qq
+          sudo apt-get install -y musl-tools
+          npm ci --prefix cloudflare/worker
+      - name: Build and unpack the Linux CLI release archive
+        shell: bash
+        run: |
+          bash scripts/release/package-go-cli.sh "$GITHUB_SHA" linux-amd64 dist
+          mkdir -p "$RUNNER_TEMP/atoms-go-review"
+          tar -xzf "dist/atoms-go-$GITHUB_SHA-linux-amd64.tar.gz" -C "$RUNNER_TEMP/atoms-go-review"
+          test "$("$RUNNER_TEMP/atoms-go-review/atoms-go" version)" = "$(jq -r .version release/manifest.json)"
+          "$RUNNER_TEMP/atoms-go-review/atoms-packager" --help
+      - name: Test versioned modules, generated handles and Wrangler packaging
+        run: bash go/tests/cli.sh
+        env:
+          ATOMS_CALLBACK_CORPUS: '1'
+          ATOMS_GO_ARCHIVE_BIN: ${{ runner.temp }}/atoms-go-review
+      - name: Package the Linux CLI and matching Worker for review
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp cloudflare/worker/dist/atomsphp-runtime-cloudflare-*.tgz dist/
+          (cd dist && sha256sum *.tar.gz *.tgz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: atoms-go-linux-amd64
+          path: dist/
+          if-no-files-found: error
 
   laravel-rust:
     name: Laravel for Rust and Rust guest ABI
@@ -95,12 +158,27 @@ jobs:
       php-versions: ${{ steps.versions.outputs.php-versions }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           coverage: none
       - name: Check coordinated release metadata
         run: php scripts/release/release.php check
+      - name: Verify canonical Go module archives for coordinated Go releases
+        shell: bash
+        run: |
+          version=$(php -r '
+            require "scripts/release/release.php";
+            $version = readJson("release/manifest.json")["version"];
+            if (releasesGo($version)) echo $version;
+          ')
+          if [[ -n "$version" ]]; then
+            bash scripts/release/go-module.sh check "$version"
+          fi
       - name: Test compatibility generation
         run: php scripts/release/test-compatibility.php
       - name: Validate Composer mirror splits
