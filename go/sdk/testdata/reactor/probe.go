@@ -1,6 +1,9 @@
 package reactor
 
-import "github.com/AtomsPHP/atoms/go/sdk"
+import (
+	"encoding/json"
+	"github.com/AtomsPHP/atoms/go/sdk"
+)
 
 type ResumeProbe struct{ *sdk.Context }
 
@@ -48,7 +51,11 @@ func (g *ResumeProbe) Concurrent() (int64, error) {
 	}
 	request := func(n int64) <-chan outcome {
 		result := make(chan outcome, 1)
-		go func() { var v int64; err := g.App(&v, "add", n); result <- outcome{v, err} }()
+		go func() {
+			var v int64
+			err := g.App(&v, "add", n)
+			result <- outcome{v, err}
+		}()
 		return result
 	}
 	a, b := request(3), request(11)
@@ -57,4 +64,25 @@ func (g *ResumeProbe) Concurrent() (int64, error) {
 		return 0, first.err
 	}
 	return first.n*100 + second.n, second.err
+}
+
+func (g *ResumeProbe) SetWake(at int64) error { return g.Schedule("wake", at) }
+func (g *ResumeProbe) OnTimer(name string) error {
+	if _, err := g.Execute("INSERT INTO wakes(name,count) VALUES (?,1) ON CONFLICT(name) DO UPDATE SET count=count+1", name); err != nil {
+		return err
+	}
+	return g.Dispatch("Awoke", map[string]string{"name": name})
+}
+func (g *ResumeProbe) Wakes() (int64, error) {
+	var rows []struct{ Count int64 }
+	if err := g.Query(&rows, "SELECT coalesce(sum(count),0) AS count FROM wakes"); err != nil {
+		return 0, err
+	}
+	return rows[0].Count, nil
+}
+func (g *ResumeProbe) OnConnect(conn sdk.Connection, _ json.RawMessage) error {
+	return g.Send(conn.ID, "connected")
+}
+func (g *ResumeProbe) OnMessage(conn sdk.Connection, m sdk.Message) error {
+	return g.Send(conn.ID, string(m.Data))
 }
