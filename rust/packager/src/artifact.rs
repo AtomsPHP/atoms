@@ -11,12 +11,29 @@ use std::{
 
 const MAGIC: &[u8; 8] = b"ATMRUST\x01";
 
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Serialize)]
+pub enum GuestProfile {
+    #[default]
+    #[serde(skip)]
+    Release,
+    #[serde(rename = "tinygo-reactor-v1")]
+    TinyGoReactorV1,
+}
+
+impl GuestProfile {
+    fn is_release(&self) -> bool {
+        *self == Self::Release
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Descriptor {
     #[serde(rename = "type")]
     pub name: String,
     pub rust_abi: u32,
+    #[serde(default, skip_serializing_if = "GuestProfile::is_release")]
+    pub guest_profile: GuestProfile,
     pub methods: BTreeMap<String, Method>,
     pub capabilities: Vec<String>,
     pub websocket: bool,
@@ -116,7 +133,7 @@ pub fn pack(descriptor: &Path, wasm: &Path) -> Result<Vec<u8>> {
     let source = fs::read(descriptor).context("reading guest descriptor")?;
     let decoded = Descriptor::parse(&source)?;
     let module = fs::read(wasm).context("reading precompiled Wasm")?;
-    super::module::verify(&module, &source)?;
+    super::module::verify(&module, &source, decoded.guest_profile)?;
     let mut artifact = MAGIC.to_vec();
     append(&mut artifact, &source)?;
     append(&mut artifact, &module)?;
@@ -161,7 +178,7 @@ pub fn unpack(bytes: &[u8]) -> Result<Guest<'_>> {
     let source = field(&mut rest)?;
     let descriptor = Descriptor::parse(source)?;
     let wasm = field(&mut rest)?;
-    super::module::verify(wasm, source)?;
+    super::module::verify(wasm, source, descriptor.guest_profile)?;
     let mut migrations = Vec::new();
     for path in &descriptor.migrations {
         migrations.push((

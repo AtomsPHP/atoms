@@ -3,10 +3,10 @@ import test from 'node:test';
 import { RustHost } from '../src/rust-host.js';
 import { retryableFor, statusFor } from '../src/errors.js';
 
-function runWithReply(reply, result = 'json') {
+function runWithReply(reply, result = 'json', profile) {
 	const host = Object.create(RustHost.prototype);
 	host.owner = { identity: { type: 'Test', id: 'one' }, turnBudget: { exhausted: false } };
-	host.descriptor = { methods: { read: { args: [], result } } };
+	host.descriptor = { guest_profile: profile, methods: { read: { args: [], result } } };
 	host.step = () => reply;
 	return host.run({ kind: 'invoke', method: 'read', args: [] });
 }
@@ -19,6 +19,11 @@ test('guest-defined and platform error codes become non-retryable domain errors'
 	}
 	assert.equal(statusFor('constructor'), statusFor('internal'));
 	assert.equal(retryableFor('__proto__'), retryableFor('internal'));
+});
+
+test('an unrecognized TinyGo error uses the Go domain error class', async () => {
+	const step = await runWithReply({ ok: false, error: { code: 'custom', message: 'failed' } }, 'json', 'tinygo-reactor-v1');
+	assert.deepEqual(step.error, { code: 'atom_exception', class: 'atoms_go.Error', message: 'failed' });
 });
 
 test('callback, dispatch and HTTP failures keep their non-retryable wire codes', async () => {

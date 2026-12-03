@@ -68,6 +68,7 @@ const STATIC_FILES = [
 	'php/runtime',
 	'release/supported-core',
 	'release/rust-abi',
+	'release/tinygo-reactor',
 	// Ships as the template's wrangler.jsonc. The repository's own
 	// wrangler.jsonc is the conformance-harness config (debug endpoints on,
 	// name atoms-conformance) and deliberately never enters the tarball.

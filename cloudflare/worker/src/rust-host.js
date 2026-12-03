@@ -31,7 +31,7 @@ function matchesModule(module, type, entry, maxBytes) {
 	if (sections.length !== 1 || sections[0].byteLength > maxBytes) return false;
 	const descriptor = JSON.parse(decoder.decode(sections[0]));
 	return descriptor.type === type && descriptor.rust_abi === entry.rust_abi &&
-		descriptor.websocket === entry.websocket &&
+		descriptor.guest_profile === entry.guest_profile && descriptor.websocket === entry.websocket &&
 		JSON.stringify(descriptor.capabilities) === JSON.stringify(entry.capabilities) &&
 		JSON.stringify(descriptor.migrations.map(path => `/app/${type}/${path}`)) === JSON.stringify(entry.migrations) &&
 		Object.keys(descriptor.methods).length === Object.keys(entry.methods).length &&
@@ -50,6 +50,7 @@ export class RustHost {
 		this.generation = owner.phpGeneration;
 
 		if (!(module instanceof WebAssembly.Module) || descriptor.rust_abi !== 1 ||
+			(descriptor.guest_profile !== undefined && descriptor.guest_profile !== 'tinygo-reactor-v1') ||
 			WebAssembly.Module.imports(module).some(({ kind, module, name }) =>
 				kind !== 'function' || module !== 'atoms' || !['sync', 'transaction'].includes(name))) {
 			throw new AtomsError('internal', 'Incompatible Rust Atom module');
@@ -64,9 +65,14 @@ export class RustHost {
 		this.exports = instance.exports;
 		const functions = ['atoms_abi', 'atoms_free', 'atoms_alloc', 'turn_start', 'turn_poll', 'tx_run'];
 		if (!(this.exports.memory instanceof WebAssembly.Memory) ||
-			functions.some((name) => typeof this.exports[name] !== 'function') || this.exports.atoms_abi() !== 1) {
+			functions.some((name) => typeof this.exports[name] !== 'function')) {
 			throw new AtomsError('internal', 'Missing Rust Atom ABI exports');
 		}
+		if (descriptor.guest_profile === 'tinygo-reactor-v1') {
+			if (typeof this.exports._initialize !== 'function') throw new AtomsError('internal', 'Missing TinyGo reactor initializer');
+			this.exports._initialize();
+		}
+		if (this.exports.atoms_abi() !== 1) throw new AtomsError('internal', 'Unsupported Atom ABI version');
 	}
 
 	view(ptr, len) {
@@ -183,7 +189,8 @@ export class RustHost {
 			if (isGuestErrorCode(code) || (code === 'turn_deadline_exceeded' && this.owner.turnBudget?.exhausted)) {
 				return step;
 			}
-			return { ok: false, error: { code: 'atom_exception', message, class: 'atoms_guest::Error' } };
+			const guestClass = this.descriptor.guest_profile === 'tinygo-reactor-v1' ? 'atoms_go.Error' : 'atoms_guest::Error';
+			return { ok: false, error: { code: 'atom_exception', message, class: guestClass } };
 		}
 		if (step.ok !== true || !Object.hasOwn(step, 'result')) {
 			throw new AtomsError('internal', 'Malformed Rust Atom result');
