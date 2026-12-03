@@ -35,3 +35,26 @@ func (g *ResumeProbe) Failure() error { return g.App(nil, "unavailable") }
 func (g *ResumeProbe) TxAwait() error {
 	return g.Transaction(func() error { return g.App(nil, "forbidden") })
 }
+
+var previous *sdk.Context
+
+func (g *ResumeProbe) SaveContext() error { previous = g.Context; return nil }
+func (g *ResumeProbe) UsePrevious() error { return previous.App(nil, "previous") }
+
+func (g *ResumeProbe) Concurrent() (int64, error) {
+	type outcome struct {
+		n   int64
+		err error
+	}
+	request := func(n int64) <-chan outcome {
+		result := make(chan outcome, 1)
+		go func() { var v int64; err := g.App(&v, "add", n); result <- outcome{v, err} }()
+		return result
+	}
+	a, b := request(3), request(11)
+	first, second := <-a, <-b
+	if first.err != nil {
+		return 0, first.err
+	}
+	return first.n*100 + second.n, second.err
+}

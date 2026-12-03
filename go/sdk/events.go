@@ -30,16 +30,11 @@ type Event struct {
 }
 type Handler func(*Context, Event) (any, error)
 
-// NewHandler constructs a receiver once per residency and routes lifecycle,
+// NewHandler constructs one receiver per turn and routes lifecycle,
 // socket and timer events through the optional methods implemented by it.
 func NewHandler[T any](create func(*Context) T, invoke func(T, string, []json.RawMessage) (any, error)) Handler {
-	var receiver T
-	var active bool
 	return func(c *Context, e Event) (any, error) {
-		if !active {
-			receiver = create(c)
-			active = true
-		}
+		receiver := create(c)
 		r := any(receiver)
 		switch e.Kind {
 		case "invoke":

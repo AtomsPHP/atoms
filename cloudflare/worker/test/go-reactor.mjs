@@ -56,6 +56,10 @@ try {
   assert.equal((await invoke('txAwait')).error.code, 'tx_state');
   assert.deepEqual(await invoke('run', [7]), {result:21,atom:{type:'ResumeProbe',id:'one'}});
   assert.deepEqual(calls, ['add', 'http', 'Observe', 'unavailable', 'add', 'http', 'Observe']);
+  assert.equal((await invoke('concurrent')).result, 513);
+  assert.equal((await invoke('saveContext')).result,null);
+  assert.equal((await invoke('usePrevious')).error.code,'tx_state');
+  assert.deepEqual(calls.slice(7), ['add', 'add']);
   console.log('TinyGo reactor resumed app and HTTP calls, committed SQLite and delivered the signed job in order.');
 } finally {
   await worker?.stop();
