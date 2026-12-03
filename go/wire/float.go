@@ -56,6 +56,15 @@ func original(v reflect.Value) reflect.Value {
 }
 
 func mapEntry(v reflect.Value, name string) reflect.Value {
+	elem := v.Type().Elem()
+	switch elem.Kind() {
+	case reflect.Float32, reflect.Float64,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		// Numeric map elements have a single type. Re-reading the key to
+		// discover that type would unnecessarily call a custom MarshalText again.
+		return reflect.Zero(elem)
+	}
 	t := v.Type().Key()
 	if t.Kind() == reflect.String {
 		return v.MapIndex(reflect.ValueOf(name).Convert(t))

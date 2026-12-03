@@ -65,3 +65,16 @@ type Store interface { Store(api.Input) (tools.Output,error) }`)
 		t.Fatal(string(out), err)
 	}
 }
+
+func TestPrivateArgumentCannotAppearInGeneratedHandle(t *testing.T) {
+	for _, name := range []string{"internalScore", "int"} {
+		source := []byte("package contract; type " + name + " int64; type Score interface { Add(" + name + ") error }")
+		descriptor := []byte(`{"type":"Score","methods":{"add":{"args":["int"],"result":"null"}}}`)
+		if Check(source, "Score", descriptor) == nil {
+			t.Fatalf("accepted private argument %s", name)
+		}
+		if _, err := Handle(source, "example/contract", "Score", "handle"); err == nil {
+			t.Fatalf("generated inaccessible argument %s", name)
+		}
+	}
+}
