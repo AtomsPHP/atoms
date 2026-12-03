@@ -183,9 +183,21 @@ func (p *project) guests() ([]guest, error) {
 	return guests, nil
 }
 
-func (p *project) handles(guests []guest) error {
+func (p *project) handles(ctx context.Context, guests []guest) error {
+	names := make(map[string]string)
+	packageName := func(path string) (string, error) {
+		if name, ok := names[path]; ok {
+			return name, nil
+		}
+		out, err := plainCommand(ctx, "go", "list", "-mod=readonly", "-find", "-f", "{{.Name}}", "--", path).Output()
+		if err != nil {
+			return "", fmt.Errorf("resolve contract import %q: %w", path, err)
+		}
+		names[path] = strings.TrimSpace(string(out))
+		return names[path], nil
+	}
 	for _, g := range guests {
-		src, err := contractgen.Handle(g.contract, p.module+"/"+filepath.ToSlash(g.dir)+"/contract", g.name, "handle")
+		src, err := contractgen.HandleWithImports(g.contract, p.module+"/"+filepath.ToSlash(g.dir)+"/contract", g.name, "handle", packageName)
 		if err != nil {
 			return err
 		}

@@ -154,7 +154,7 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		if command == "generate" {
-			return project.handles(guests)
+			return project.handles(ctx, guests)
 		}
 		_, err = project.compile(ctx, guests, command == "build")
 		return err

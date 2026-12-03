@@ -46,6 +46,7 @@ npm install --no-audit --no-fund --ignore-scripts --prefix "$tmp/tools" \
   "$root/cloudflare/worker/dist/atomsphp-runtime-cloudflare-$version.tgz"
 "$tmp/tools/node_modules/.bin/atoms-runtime-cloudflare" init atoms-worker
 npm ci --no-audit --no-fund --prefix atoms-worker
+node "$root/go/tests/worker-config.mjs" "$PWD/atoms-worker"
 atoms-go stage "$first"
 atoms-go deploy --env production --dry-run --bundle "$first" --outdir "$tmp/output"
 test -s "$tmp/output/index.js"
