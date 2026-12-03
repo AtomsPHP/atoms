@@ -57,7 +57,7 @@ func (p Package) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
-	cfg := client.Config{Endpoint: env.String("ATOMS_BASE_URL", "http://127.0.0.1:8787"), Keys: keys, Transport: p.Transport,
+	cfg := client.Config{Endpoint: env.String("ATOMS_ENDPOINT", env.String("ATOMS_BASE_URL", "http://127.0.0.1:8787")), Keys: keys, Transport: p.Transport,
 		ManifestHash: env.String("ATOMS_MANIFEST_HASH", ""), Attempts: env.Int("ATOMS_RETRY_ATTEMPTS", 3),
 		Backoff: time.Duration(env.Int("ATOMS_RETRY_BACKOFF_MS", 100)) * time.Millisecond,
 	}

@@ -43,7 +43,10 @@ func newNonces(app *laravel.Registrar, window int64) *nonces {
 			if n.connection != "" {
 				ctx = db.Connection(ctx, n.connection)
 			}
-			return schema.Create(ctx, "atoms_callback_nonces", func(t *schema.Blueprint) { t.String("nonce_key").Primary(); t.BigInteger("expires_at").Index() })
+			return schema.Create(ctx, "atoms_callback_nonces", func(t *schema.Blueprint) {
+				t.String("nonce_hash").Primary()
+				t.BigInteger("expires_at").Index()
+			})
 		}})
 		if n.connection != "" {
 			if _, ok := app.Config().Database.Connections[n.connection]; !ok {
@@ -101,14 +104,14 @@ func (n *nonces) claim(ctx context.Context, nonce string, now int64) (bool, erro
 		if _, err := db.Table("atoms_callback_nonces").Where("expires_at", "<", now).Delete(ctx); err != nil {
 			return false, err
 		}
-		rows, err := db.Table("atoms_callback_nonces").InsertOrIgnore(ctx, db.Values{"nonce_key": key, "expires_at": now + n.ttl})
+		rows, err := db.Table("atoms_callback_nonces").InsertOrIgnore(ctx, db.Values{"nonce_hash": key, "expires_at": now + n.ttl})
 		return rows == 1, err
 	case "redis":
 		c, err := redis.From(ctx).Client(n.connection)
 		if err != nil {
 			return false, invalidStore
 		}
-		return c.SetNX(ctx, "atoms:callback:nonce:"+key, "1", time.Duration(n.ttl)*time.Second).Result()
+		return c.SetNX(ctx, "atoms:callback-nonce:"+key, "1", time.Duration(n.ttl)*time.Second).Result()
 	default:
 		return false, invalidStore
 	}

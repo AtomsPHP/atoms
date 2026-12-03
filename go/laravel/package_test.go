@@ -24,8 +24,12 @@ import (
 	"github.com/AtomsPHP/atoms/go/client"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/console"
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+	"path/filepath"
 )
 
 const fixtureRoot = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
@@ -91,7 +95,7 @@ func fixtureApp(t *testing.T, env map[string]string) (*laravel.App, *jobLog) {
 		}),
 	}
 	log := new(jobLog)
-	app, err := laravel.New(laravel.Options{Env: config.NewEnv(settings), Packages: []laravel.Package{p}, Services: func(*config.Env, *laravel.App) any { return log }, Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
+	app, err := laravel.New(laravel.Options{Env: config.NewEnv(settings), Drivers: []db.Driver{sqlite.Driver}, Packages: []laravel.Package{p}, Services: func(*config.Env, *laravel.App) any { return log }, Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
 		route.Get("/count/{id}", func(r *web.Request) *web.Response {
 			value, err := client.Invoke[int64](r, From(r), "Counter", r.PathValue("id"), "increment", 2)
 			if err != nil {
@@ -173,4 +177,23 @@ func TestSharedPHPCallbackCorpus(t *testing.T) {
 		t.Fatalf("%s: %v", out, err)
 	}
 	t.Log(string(out))
+}
+
+func TestDatabaseNonceSharedAcrossApplications(t *testing.T) {
+	env := map[string]string{"ATOMS_CALLBACK_NONCE_DRIVER": "database", "DATABASE_URL": "sqlite:" + filepath.Join(t.TempDir(), "app.sqlite")}
+	a, _ := fixtureApp(t, env)
+	if err := a.Call(context.Background(), console.New(nil, io.Discard, io.Discard), "migrate", "--force"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := fixtureApp(t, env)
+	body := []byte(`{"atom":{"type":"GameRoom","id":"i"},"method":"add","args":[1,2]}`)
+	results := make(chan int, 2)
+	for _, app := range []*laravel.App{a, b} {
+		req := signed(t, fixtureRoot, body, time.Now().Unix(), "shared-nonce", "methods")
+		go func() { rr := httptest.NewRecorder(); app.ServeHTTP(rr, req); results <- rr.Code }()
+	}
+	first, second := <-results, <-results
+	if !(first == 200 && second == 401 || second == 200 && first == 401) {
+		t.Fatalf("expected one success and one replay, got %d and %d", first, second)
+	}
 }
