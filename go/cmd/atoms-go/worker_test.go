@@ -226,9 +226,14 @@ func TestInitProtectsLocalFiles(t *testing.T) {
 	if string(data) != "previous-rule\n/.atoms/\n/.env.atoms.*\n" {
 		t.Errorf("unexpected rules %q", data)
 	}
-	os.WriteFile("atoms.json", []byte(`{"paths":{"atoms":"atoms"},"environments":{"stage":{"routes":null}}}`), 0600)
-	if _, err := loadProject(); err == nil || !strings.Contains(err.Error(), "ATOMS-E070") {
-		t.Fatalf("routes accepted: %v", err)
+	for _, key := range []string{"route", "routes"} {
+		cfg := `{"paths":{"atoms":"atoms"},"environments":{"stage":{"` + key + `":null}}}`
+		if err := os.WriteFile("atoms.json", []byte(cfg), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadProject(); err == nil || !strings.Contains(err.Error(), "ATOMS-E070") {
+			t.Fatalf("%s accepted: %v", key, err)
+		}
 	}
 }
 

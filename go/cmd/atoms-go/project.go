@@ -22,6 +22,7 @@ import (
 const profile = "tinygo-reactor-v1"
 
 type environment struct {
+	Route         json.RawMessage `json:"route,omitempty"`
 	Routes        json.RawMessage `json:"routes,omitempty"`
 	WorkerName    string          `json:"worker_name"`
 	CallbackURL   string          `json:"callback_url,omitempty"`
@@ -123,8 +124,8 @@ func loadProject() (*project, error) {
 		return nil, diagnostic("ATOMS-E070", "reason", err.Error())
 	}
 	for name, env := range p.Environments {
-		if len(env.Routes) != 0 {
-			return nil, diagnostic("ATOMS-E070", "reason", "environments."+name+".routes is unsupported; use custom_domains")
+		if env.Route != nil || env.Routes != nil {
+			return nil, diagnostic("ATOMS-E070", "reason", "environments."+name+" uses route or routes; declare hostnames under custom_domains")
 		}
 	}
 	if !filepath.IsLocal(p.Paths.Atoms) {
