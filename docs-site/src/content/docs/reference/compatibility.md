@@ -1,18 +1,18 @@
 ---
 title: Compatibility
-description: The versions that make up Atoms 0.12 and the toolchain it supports.
+description: The versions that make up Atoms 0.13 and the toolchain it supports.
 ---
 
-Atoms releases its PHP packages, Rust crates, Worker runtime, and deploy Action together,
+Atoms releases its PHP packages, Rust crates, Go modules, Worker runtime, and deploy Action together,
 under one version number.
 
-| Component | 0.12 support |
+| Component | 0.13 support |
 |---|---|
-| `atoms/core` | `^0.12`; a stable API that grows by addition |
-| `atoms/client`, adapters, testing, rules, CLI | `^0.12` |
-| `atoms/database-illuminate` | `^0.12`, installed inside the Atom through `atoms-composer.json` |
-| `@atomsphp/runtime-cloudflare` | `0.12.1` |
-| Deploy Action | `AtomsPHP/atoms/action@v0.12.1` (the tag never moves) |
+| `atoms/core` | `^0.13`; a stable API that grows by addition |
+| `atoms/client`, adapters, testing, rules, CLI | `^0.13` |
+| `atoms/database-illuminate` | `^0.13`, installed inside the Atom through `atoms-composer.json` |
+| `@atomsphp/runtime-cloudflare` | `0.13.0` |
+| Deploy Action | `AtomsPHP/atoms/action@v0.13.0` (the tag never moves) |
 
 Keep every component on the same release. If your `atoms/core` version is
 outside the range the runtime supports, the Worker rejects the bundle with
@@ -99,6 +99,17 @@ Illuminate Database 12 and 13, independently of your application's Laravel versi
 `atoms/symfony` supports Symfony 6.4 and 7.x. CI tests the bundle on Symfony
 6.4 and 7.4. The standalone `atoms/cli` also supports Symfony 8 components.
 
+## Laravel for Go and Go Atoms
+
+| Component | Version |
+|---|---|
+| `github.com/AtomsPHP/atoms/go`, `github.com/AtomsPHP/atoms/go/laravel` and the `atoms-go` CLI | `v0.13.0` |
+| Laravel for Go (`go.laravel.com`) | `v0.1.0` |
+| Go and TinyGo | Go `1.27.0`, TinyGo `0.45.0` |
+| Worker guest profile | `tinygo-reactor-v1` |
+
+The [Go quickstart](https://github.com/AtomsPHP/atoms/blob/v0.13.0/go/README.md) covers installation and local development.
+
 ## Laravel for Rust and Rust Atoms
 
 Starting with 0.12.1, the Rust crates on crates.io use the coordinated Atoms version.
@@ -106,7 +117,7 @@ Atoms 0.12.0 shipped with version 0.1.0 of the Rust crates.
 
 | Component | Version / requirement | Notes |
 |---|---|---|
-| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `0.12.1` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
+| `atoms-laravel`, `atoms-client`, `atoms-callbacks`, `atoms-wire`, `atoms-guest`, `atoms-harness`, `atoms-packager` | `0.13.0` on crates.io | Edition `2024`, MSRV `1.99`; tested in CI on Rust `1.100.1` |
 | `laravel-rust` | `=0.1.1` | Host framework supported by `atoms-laravel` (imported as `laravel`) |
 | Rust guest ABI | `1` (`wasm32-unknown-unknown`) | Advertised in `atoms-worker/release/rust-abi`; requires a Worker runtime and `atoms/cli` release with Rust guest ABI 1 and `--rust-bundle` support |
 

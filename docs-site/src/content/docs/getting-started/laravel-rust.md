@@ -14,7 +14,7 @@ laravel new --rust atoms-demo
 cd atoms-demo
 ```
 
-Install the [Atoms CLI prerequisites](/getting-started/install/#requirements), then add the adapter and CLI from the application root. Atoms 0.12.1 requires `laravel-rust` 0.1.1, so Cargo may downgrade the framework when you add the adapter. Keep the starter's existing `laravel-rust` dependency and features.
+Install the [Atoms CLI prerequisites](/getting-started/install/#requirements), then add the adapter and CLI from the application root. Atoms 0.13.0 requires `laravel-rust` 0.1.1, so Cargo may downgrade the framework when you add the adapter. Keep the starter's existing `laravel-rust` dependency and features.
 
 ```bash
 cargo add atoms-laravel

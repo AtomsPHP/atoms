@@ -205,7 +205,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "atoms-callbacks"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "atoms-client",
  "atoms-laravel",
@@ -223,7 +223,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-client"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "async-trait",
  "atoms-wire",
@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-example"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "atoms-laravel",
  "axum",
@@ -264,7 +264,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-guest"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "atoms-wire",
  "base64 0.22.1",
@@ -274,7 +274,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-harness"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "atoms-guest",
  "rusqlite",
@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-laravel"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "async-trait",
  "atoms-callbacks",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-packager"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "anyhow",
  "atoms-wire",
@@ -308,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "atoms-wire"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "serde",
  "serde-value",
