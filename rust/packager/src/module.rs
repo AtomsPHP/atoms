@@ -1,5 +1,6 @@
 //! Inspect the guest without instantiating it, including its function types.
-use ValType::{I32, I64};
+use super::artifact::GuestProfile;
+use ValType::{F32, F64, I32, I64};
 use anyhow::{Context, Result, bail, ensure};
 use std::collections::BTreeSet;
 use wasmparser::{ExternalKind, FuncType, Operator, Parser, Payload, TypeRef, ValType, Validator};
@@ -11,6 +12,19 @@ const EXPORTS: &[(&str, &[ValType], &[ValType])] = &[
     ("turn_start", &[I32, I32], &[I64]),
     ("turn_poll", &[I32, I32], &[I64]),
     ("tx_run", &[I32], &[I32]),
+];
+
+const TINYGO_EXPORTS: &[(&str, &[ValType], &[ValType])] = &[
+    ("_initialize", &[], &[]),
+    ("asyncify_start_unwind", &[I32], &[]),
+    ("asyncify_stop_unwind", &[], &[]),
+    ("asyncify_start_rewind", &[I32], &[]),
+    ("asyncify_stop_rewind", &[], &[]),
+    ("asyncify_get_state", &[], &[I32]),
+    ("fminimum", &[F64, F64], &[F64]),
+    ("fmaximum", &[F64, F64], &[F64]),
+    ("fminimumf", &[F32, F32], &[F32]),
+    ("fmaximumf", &[F32, F32], &[F32]),
 ];
 
 fn check_type(
@@ -28,10 +42,12 @@ fn check_type(
     Ok(())
 }
 
-pub fn verify(bytes: &[u8], descriptor: &[u8]) -> Result<()> {
+pub fn verify(bytes: &[u8], descriptor: &[u8], profile: GuestProfile) -> Result<()> {
     Validator::new()
         .validate_all(bytes)
         .context("invalid Wasm module")?;
+    let tinygo = profile == GuestProfile::TinyGoReactorV1;
+    let extra_exports = if tinygo { TINYGO_EXPORTS } else { &[] };
     let mut types = Vec::new();
     let mut funcs = Vec::new();
     let mut exports = BTreeSet::new();
@@ -39,7 +55,7 @@ pub fn verify(bytes: &[u8], descriptor: &[u8]) -> Result<()> {
     let mut memory = false;
     let mut abi_function = None;
     let mut function_index = 0;
-    let mut abi_version_verified = false;
+    let mut abi_body_found = false;
     for part in Parser::new(0).parse_all(bytes) {
         match part? {
             Payload::TypeSection(reader) => {
@@ -87,8 +103,10 @@ pub fn verify(bytes: &[u8], descriptor: &[u8]) -> Result<()> {
                             "invalid memory export"
                         );
                         memory = true;
-                    } else if let Some(&(name, params, results)) =
-                        EXPORTS.iter().find(|e| e.0 == export.name)
+                    } else if let Some(&(name, params, results)) = EXPORTS
+                        .iter()
+                        .chain(extra_exports)
+                        .find(|e| e.0 == export.name)
                     {
                         ensure!(
                             export.kind == ExternalKind::Func,
@@ -109,14 +127,16 @@ pub fn verify(bytes: &[u8], descriptor: &[u8]) -> Result<()> {
             }
             Payload::CodeSectionEntry(body) => {
                 if Some(function_index) == abi_function {
-                    let mut ops = body.get_operators_reader()?;
-                    ensure!(
-                        matches!(ops.read()?, Operator::I32Const { value: 1 })
-                            && matches!(ops.read()?, Operator::End)
-                            && ops.eof(),
-                        "atoms_abi must return the constant 1"
-                    );
-                    abi_version_verified = true;
+                    if !tinygo {
+                        let mut ops = body.get_operators_reader()?;
+                        ensure!(
+                            matches!(ops.read()?, Operator::I32Const { value: 1 })
+                                && matches!(ops.read()?, Operator::End)
+                                && ops.eof(),
+                            "atoms_abi must return the constant 1"
+                        );
+                    }
+                    abi_body_found = true;
                 }
                 function_index += 1;
             }
@@ -137,12 +157,17 @@ pub fn verify(bytes: &[u8], descriptor: &[u8]) -> Result<()> {
     for (name, _, _) in EXPORTS {
         ensure!(exports.contains(name), "missing Wasm export {name}");
     }
-    ensure!(abi_version_verified, "missing atoms_abi body");
+    ensure!(
+        !tinygo || exports.contains("_initialize"),
+        "missing Wasm export _initialize"
+    );
+    ensure!(abi_body_found, "missing atoms_abi body");
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    use super::GuestProfile::{Release, TinyGoReactorV1};
     use super::verify;
 
     const GUEST: &str = r#"(module
@@ -158,13 +183,13 @@ mod tests {
 
     #[test]
     fn rejects_abi_and_capability_mismatches_without_running_the_guest() {
-        verify(&wat::parse_str(GUEST).unwrap(), b"fixture").unwrap();
+        verify(&wat::parse_str(GUEST).unwrap(), b"fixture", Release).unwrap();
         let extra = GUEST.replace(
             "(memory (export \"memory\") 1)",
             "(memory (export \"memory\") 1) (func (export \"helper\"))",
         );
         assert!(
-            verify(&wat::parse_str(extra).unwrap(), b"fixture")
+            verify(&wat::parse_str(extra).unwrap(), b"fixture", Release)
                 .unwrap_err()
                 .to_string()
                 .contains("unexpected Wasm export")
@@ -188,8 +213,49 @@ mod tests {
             ),
         ] {
             let bytes = wat::parse_str(GUEST.replace(old, new)).unwrap();
-            let error = verify(&bytes, b"fixture").unwrap_err().to_string();
+            let error = verify(&bytes, b"fixture", Release).unwrap_err().to_string();
             assert!(error.contains(expected), "expected {expected}, got {error}");
+        }
+    }
+    #[test]
+    fn tinygo_profile_scopes_initializer_exports_and_abi_body() {
+        let init = r#"(func (export "_initialize"))"#;
+        let math = r#"(func (export "fminimumf") (param f32 f32) (result f32) local.get 0)"#;
+        let make = |exports: &str| {
+            let guest = GUEST.replace("(memory ", &format!("{exports} (memory "));
+            let guest = guest.replace(
+                "(result i32) i32.const 1)",
+                "(result i32) i32.const 0 i32.eqz)",
+            );
+            wat::parse_str(&guest).unwrap()
+        };
+
+        let reactor = make(&format!("{init} {math}"));
+        verify(&reactor, b"fixture", TinyGoReactorV1).unwrap();
+        verify(&make(init), b"fixture", TinyGoReactorV1).unwrap();
+        assert!(verify(&reactor, b"fixture", Release).is_err());
+        assert!(verify(&reactor, b"different", TinyGoReactorV1).is_err());
+        for (extras, expected) in [
+            (String::new(), "missing Wasm export _initialize"),
+            (
+                r#"(func (export "_initialize") (param i32))"#.into(),
+                "incorrect signature for _initialize",
+            ),
+            (
+                format!(r#"{init} (func (export "fminimumf"))"#),
+                "incorrect signature for fminimumf",
+            ),
+            (
+                format!(r#"{init} (func (export "extra"))"#),
+                "unexpected Wasm export extra",
+            ),
+            (
+                format!("{init} (func $boot) (start $boot)"),
+                "guest startup belongs in turn_start",
+            ),
+        ] {
+            let err = verify(&make(&extras), b"fixture", TinyGoReactorV1).unwrap_err();
+            assert!(err.to_string().contains(expected), "{err}");
         }
     }
 }

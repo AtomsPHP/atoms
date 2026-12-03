@@ -69,6 +69,26 @@ capabilities at the guest boundary.
 | imported `atoms.sync` | (i32,i32) → i64 | Synchronous operation through the shared host bridge |
 | imported `atoms.transaction` | (i32) → i32 | Run the trampoline inside a storage transaction |
 
+**TinyGo reactor profile 1.** A guest built with TinyGo
+0.45.0 can opt into the `tinygo-reactor-v1` profile using `guest_profile` in
+the descriptor. For this profile the packager requires the initializer
+`_initialize: () -> ()` and accepts the compiler’s optional math and Asyncify exports. `fminimum` and `fmaximum` take two f64s and return an f64.
+Their f-suffixed equivalents take and return f32s. The optional
+`asyncify_start_unwind` and `asyncify_start_rewind` take one i32 pointer
+and return nothing. The stop functions `asyncify_stop_unwind` and
+`asyncify_stop_rewind` take and return nothing. `asyncify_get_state` takes
+no argument and returns i32. These compiler exports receive no host calls.
+The SDK runs domain code on a Go goroutine and hands the pending request to
+the active ABI call through a channel. Poll resumes the same goroutine with
+one reply, preserving local state across as many steps as the turn permits. All other export signatures,
+the import allowlist, the single wasm32 memory, the ban on a start section
+and the embedded-descriptor check still apply. Each instance calls
+`_initialize()` exactly once before checking `atoms_abi() == 1` or allocating
+its first buffer. The version function can include the compiler's initializer
+guard. During initialization, host operations require an active turn and
+therefore fail. Staging requires a Worker with `release/tinygo-reactor` set
+to `1`. Omitting the profile selects the released Rust rules.
+
 The table defines the ABI’s import and export allowlists. Time, randomness,
 network, filesystem, WASI and raw Worker bindings have no ambient import.
 Arguments are UTF-8 JSON buffers borrowed for the duration of the call.
