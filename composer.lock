@@ -4,19 +4,19 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "271185d55175278fc309e32cc5ba059a",
+    "content-hash": "dda1694ca85a8aa0189286ae92dd34b5",
     "packages": [],
     "packages-dev": [
         {
             "name": "atoms/cli",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/cli",
-                "reference": "5d929a905bbef2d7edbb9bf1bb338b21bdf48e1f"
+                "reference": "f0160e1fc687260204fd6c28e78ef3a30fe382c6"
             },
             "require": {
-                "atoms/core": "^0.12",
+                "atoms/core": "^0.13",
                 "colinodell/json5": "^2.3 || ^3.0",
                 "ext-json": "*",
                 "nikic/php-parser": "^5.8",
@@ -64,14 +64,14 @@
         },
         {
             "name": "atoms/client",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/client",
-                "reference": "30da4548366c45ce6eb40b1db7570a362874940c"
+                "reference": "cf7ab7255fa549d0e2fb02897727541fb7c921c5"
             },
             "require": {
-                "atoms/core": "^0.12",
+                "atoms/core": "^0.13",
                 "php": "^8.3",
                 "psr/container": "^1.1 || ^2.0",
                 "psr/http-client": "^1.0",
@@ -121,11 +121,11 @@
         },
         {
             "name": "atoms/core",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/core",
-                "reference": "64665057aeb9e6bed000c6db6cf96f5f0fe922e8"
+                "reference": "618abde64e764a6f5f7ea2f57f233452b29873d0"
             },
             "require": {
                 "ext-pdo": "*",
@@ -167,14 +167,14 @@
         },
         {
             "name": "atoms/database-illuminate",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/database-illuminate",
-                "reference": "b7f95369af2e6dacfa514f4da286a41f40df98f0"
+                "reference": "bdb6942657271a290eeca160a1760970a2a9c4d9"
             },
             "require": {
-                "atoms/core": "^0.12",
+                "atoms/core": "^0.13",
                 "ext-pdo": "*",
                 "illuminate/database": "^12.0 || ^13.0",
                 "php": "^8.3"
@@ -215,14 +215,14 @@
         },
         {
             "name": "atoms/laravel",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/laravel",
-                "reference": "7176bf753122dfa9a3298c28d9d25014da5ce57a"
+                "reference": "1252cc40362644c6921d90e16fa1e13690b27e41"
             },
             "require": {
-                "atoms/client": "^0.12",
+                "atoms/client": "^0.13",
                 "guzzlehttp/psr7": "^2.7 || ^3.0",
                 "illuminate/bus": "^11.0 || ^12.0 || ^13.0",
                 "illuminate/console": "^11.0 || ^12.0 || ^13.0",
@@ -283,14 +283,14 @@
         },
         {
             "name": "atoms/phpstan-rules",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/phpstan-rules",
-                "reference": "a1abfd72fbad5a6c29188c808bb1ed88f480b874"
+                "reference": "4e06dd155a9ddffdc504bf20aa75f5a9c7e5fa7b"
             },
             "require": {
-                "atoms/core": "^0.12",
+                "atoms/core": "^0.13",
                 "php": "^8.3",
                 "phpstan/phpstan": "^2.0"
             },
@@ -334,14 +334,14 @@
         },
         {
             "name": "atoms/symfony",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/symfony",
-                "reference": "558bce4aabf0ca7b84c62eb6e6af1529f2ed444d"
+                "reference": "fb9b01bfbce78ecd3193144bdb29abb33b1b6eeb"
             },
             "require": {
-                "atoms/client": "^0.12",
+                "atoms/client": "^0.13",
                 "php": "^8.3",
                 "psr/container": "^1.1 || ^2.0",
                 "psr/http-factory": "^1.0",
@@ -402,14 +402,14 @@
         },
         {
             "name": "atoms/testing",
-            "version": "0.12.1",
+            "version": "0.13.0",
             "dist": {
                 "type": "path",
                 "url": "packages/testing",
-                "reference": "ac828f6543b19ac0b078f9e7408f170d8bf17f87"
+                "reference": "9a17a76494d1fe2c2cfc603a5682181fe1ead49f"
             },
             "require": {
-                "atoms/core": "^0.12",
+                "atoms/core": "^0.13",
                 "ext-pdo_sqlite": "*",
                 "php": "^8.3",
                 "phpunit/phpunit": "^10.5 || ^11.0 || ^12.0"

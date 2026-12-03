@@ -18,8 +18,6 @@ import (
 	"github.com/AtomsPHP/atoms/go/sdk/generate"
 )
 
-const goVersion = "go1.27.0"
-const tinygoVersion = "0.45.0"
 const profile = "tinygo-reactor-v1"
 
 type environment struct {

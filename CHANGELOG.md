@@ -1,9 +1,20 @@
 # Changelog
 
 All notable changes to Atoms are documented here. The eight Composer packages,
-the seven Rust crates, the Cloudflare runtime, and deploy Action use one coordinated version.
+the seven Rust crates, the Go modules and CLI, the Cloudflare runtime, and the deploy Action use one coordinated version.
 
 ## [Unreleased]
+
+## [0.13.0] - Unreleased
+
+- Laravel for Go applications can call typed Atom methods, issue WebSocket tickets,
+  and handle signed callbacks and queued jobs with the native client and adapter.
+- Write Go guest methods against the SQLite-backed SDK and test them with the
+  native harness. The Worker supports the `tinygo-reactor-v1` profile compiled
+  with TinyGo 0.45.0 and Go 1.27.0.
+- The `atoms-go` CLI scaffolds guests, generates typed handles and builds and
+  deploys bundles through the application's pinned Wrangler. Release archives
+  include the CLI and the static packager for Linux and macOS on amd64 and arm64.
 
 ## [0.12.1] - 2026-12-01
 
@@ -698,3 +709,5 @@ deploy workflow, and the Cloudflare Durable Object PHP runtime.
 [0.12.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.12.0
 
 [0.12.1]: https://github.com/AtomsPHP/atoms/releases/tag/v0.12.1
+
+[0.13.0]: https://github.com/AtomsPHP/atoms/releases/tag/v0.13.0

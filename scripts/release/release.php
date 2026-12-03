@@ -165,7 +165,7 @@ function checkRelease(string $root): void
         $errors[] = 'action/runtime-version is missing or stale';
     }
 
-    if (file_get_contents("{$root}/go/cmd/atoms-go/release.go") !== renderGoVersion($version)) {
+    if (file_get_contents("{$root}/go/cmd/atoms-go/release.go") !== renderGoVersion($manifest)) {
         $errors[] = 'Go CLI release stamp is stale';
     }
     $cliStamp = "{$root}/packages/cli/src/Release/RuntimeVersion.php";
@@ -337,14 +337,27 @@ function markdownFilesUnder(string $root, string $relativeDirectory): array
     return $paths;
 }
 
-function renderGoVersion(string $version): string
+/** @param array<string, mixed> $manifest */
+function renderGoVersion(array $manifest): string
 {
-    return "// Code generated from release/manifest.json. DO NOT EDIT.\npackage main\n\nconst version = \"{$version}\"\n";
+    $go = arrayValue($manifest, 'go');
+    $version = stringValue($manifest, 'version');
+    return <<<GO
+// Code generated from release/manifest.json. DO NOT EDIT.
+package main
+
+const version = "{$version}"
+const goVersion = "go{$go['compiler']}"
+const tinygoVersion = "{$go['tinygo']}"
+
+GO;
 }
 
-function updateGoRelease(string $root, string $version): void
+/** @param array<string, mixed> $manifest */
+function updateGoRelease(string $root, array $manifest): void
 {
-    writeTextAtomically("{$root}/go/cmd/atoms-go/release.go", renderGoVersion($version));
+    $version = stringValue($manifest, 'version');
+    writeTextAtomically("{$root}/go/cmd/atoms-go/release.go", renderGoVersion($manifest));
     $path = "{$root}/go/laravel/go.mod";
     $mod = (string) file_get_contents($path);
     $mod = preg_replace('~^(\s*(?:require\s+)?github\.com/AtomsPHP/atoms/go )v[^\s]+$~m', '${1}v' . $version, $mod, 1, $matches);
@@ -374,7 +387,7 @@ function generateReleaseArtifacts(string $root): void
         writeTextAtomically($cliStamp, renderRuntimeVersion($manifest));
     }
 
-    writeTextAtomically("{$root}/go/cmd/atoms-go/release.go", renderGoVersion(stringValue($manifest, 'version')));
+    writeTextAtomically("{$root}/go/cmd/atoms-go/release.go", renderGoVersion($manifest));
 
     $supportedCoreStamp = "{$root}/cloudflare/worker/release/supported-core";
     if (is_file($supportedCoreStamp)) {
@@ -508,7 +521,7 @@ function setReleaseVersion(string $root, string $version, string $status): void
         writeTextAtomically($cliStamp, renderRuntimeVersion($manifest));
     }
 
-    updateGoRelease($root, $version);
+    updateGoRelease($root, $manifest);
 
     $supportedCoreStamp = "{$root}/cloudflare/worker/release/supported-core";
     if (is_file($supportedCoreStamp)) {
@@ -607,7 +620,7 @@ function validateManifest(array $manifest): array
         $errors[] = $error->getMessage();
     }
 
-    foreach (['runtime', 'php', 'core', 'composer'] as $key) {
+    foreach (['runtime', 'php', 'core', 'composer', 'go'] as $key) {
         if (!is_array($manifest[$key] ?? null)) {
             $errors[] = "manifest.{$key} must be an object";
         }
@@ -630,6 +643,12 @@ function validateManifest(array $manifest): array
     $wranglerVersion = $manifest['runtime']['wrangler'] ?? null;
     if (!is_string($wranglerVersion) || preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/', $wranglerVersion) !== 1) {
         $errors[] = 'runtime.wrangler must be an exact semver version matching the pinned Worker lockfile';
+    }
+    foreach (['compiler', 'tinygo', 'laravel'] as $pin) {
+        $value = $manifest['go'][$pin] ?? null;
+        if (!is_string($value) || preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/', $value) !== 1) {
+            $errors[] = "go.{$pin} must be an exact version";
+        }
     }
     if (($manifest['runtime']['guest_php'] ?? null) !== '8.3') {
         $errors[] = 'runtime.guest_php must be 8.3, the frozen core API\'s PHP target';
@@ -727,6 +746,7 @@ function renderCompatibility(string $root, array $manifest): string
     $releaseLine = "{$major}.{$minor}";
     $testedNode = formatMajors($runtime['node_tested']);
     $guestPhp = formatMajors($runtime['guest_php_tested']);
+    $go = arrayValue($manifest, 'go');
 
     return <<<MARKDOWN
 ---
@@ -734,7 +754,7 @@ title: Compatibility
 description: The versions that make up Atoms {$releaseLine} and the toolchain it supports.
 ---
 
-Atoms releases its PHP packages, Rust crates, Worker runtime, and deploy Action together,
+Atoms releases its PHP packages, Rust crates, Go modules and CLI, Worker runtime, and deploy Action together,
 under one version number.
 
 | Component | {$releaseLine} support |
@@ -825,6 +845,17 @@ Illuminate Database {$bridgeMajors}, independently of your application's Laravel
 
 `atoms/symfony` supports Symfony 6.4 and 7.x. CI tests the bundle on Symfony
 6.4 and 7.4. The standalone `atoms/cli` also supports Symfony 8 components.
+
+## Laravel for Go and Go Atoms
+
+| Component | Version |
+|---|---|
+| `github.com/AtomsPHP/atoms/go`, `github.com/AtomsPHP/atoms/go/laravel` and the `atoms-go` CLI | `v{$version}` |
+| Laravel for Go (`go.laravel.com`) | `v{$go['laravel']}` |
+| Go and TinyGo | Go `{$go['compiler']}`, TinyGo `{$go['tinygo']}` |
+| Worker guest profile | `tinygo-reactor-v1` |
+
+The [Go quickstart](https://github.com/AtomsPHP/atoms/blob/v{$version}/go/README.md) covers installation and local development.
 
 ## Laravel for Rust and Rust Atoms
 

@@ -13,8 +13,12 @@
         "core",
         "composer",
         "rust",
+        "go",
         "laravel"
     ],
+    "$defs": {
+        "exactVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+    },
     "properties": {
         "$schema": { "type": "string" },
         "schema": { "const": 1 },
@@ -34,7 +38,7 @@
                     "uniqueItems": true,
                     "items": { "type": "string", "pattern": "^[1-9][0-9]*$" }
                 },
-                "wrangler": { "type": "string" },
+                "wrangler": { "$ref": "#/$defs/exactVersion" },
                 "guest_php": { "type": "string" },
                 "guest_php_tested": { "$ref": "#/properties/php/properties/tested" }
             }
@@ -80,6 +84,16 @@
                         }
                     }
                 }
+            }
+        },
+        "go": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["compiler", "tinygo", "laravel"],
+            "properties": {
+                "compiler": { "$ref": "#/$defs/exactVersion" },
+                "tinygo": { "$ref": "#/$defs/exactVersion" },
+                "laravel": { "$ref": "#/$defs/exactVersion" }
             }
         },
         "rust": {
