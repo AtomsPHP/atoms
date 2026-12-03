@@ -17,6 +17,7 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 
 (cd "$repo/go" && CGO_ENABLED=0 go build -trimpath -o "$stage/atoms-go" ./cmd/atoms-go)
+chmod 755 "$stage/atoms-go"
 # Cargo and rustup read the workspace's pinned rust-toolchain.toml here.
 cd "$repo/rust"
 host=$(rustc -vV | awk '/^host:/ { print $2 }')

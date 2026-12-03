@@ -52,6 +52,8 @@ jobs:
       - id: manifest
         name: Read and verify release manifest
         shell: bash
+        env:
+          RELEASE_OPERATION: ${{ inputs.operation }}
         run: |
           set -euo pipefail
           php scripts/release/release.php check
@@ -75,7 +77,7 @@ jobs:
               echo "::error::The release commit is not contained in main."
               exit 1
             fi
-          elif [[ "${{ inputs.operation }}" != "seed-mirrors" ]]; then
+          elif [[ "$RELEASE_OPERATION" != "seed-mirrors" ]]; then
             echo "::error::Manual dispatch only supports the private seed-mirrors operation."
             exit 1
           fi
@@ -366,6 +368,7 @@ jobs:
       - name: Create the immutable GitHub release if absent
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "$GITHUB_REF_NAME already has a GitHub release; skipping."
@@ -374,6 +377,6 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
-              --title "Atoms ${{ needs.preflight.outputs.version }}" \
+              --title "Atoms $RELEASE_VERSION" \
               --generate-notes
           fi
