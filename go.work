@@ -1,0 +1,11 @@
+go 1.27.0
+
+use (
+	./go
+	./go/laravel
+)
+
+// Resolve the adapter dependency from this checkout before its release tag exists.
+// BEGIN generated Atoms module pin
+replace github.com/AtomsPHP/atoms/go v0.0.0-20261203082254-f54af1cd23d2 => ./go
+// END generated Atoms module pin

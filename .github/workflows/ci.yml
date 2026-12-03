@@ -9,6 +9,26 @@ permissions:
   contents: read
 
 jobs:
+  go-native:
+    name: Native Go client and Laravel adapter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.0'
+          cache-dependency-path: go/laravel/go.sum
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - name: Check the wire format, catalogue and framework callback corpus
+        env:
+          ATOMS_CALLBACK_CORPUS: '1'
+        run: go test -race ./go/... ./go/laravel/...
+
   laravel-rust:
     name: Laravel for Rust and Rust guest ABI
     runs-on: ubuntu-latest
