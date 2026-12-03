@@ -38,6 +38,9 @@ async function main() {
   }
   rawConfig.name = settings.worker_name;
   delete rawConfig.env;
+  if (mode === 'deploy' && (rawConfig.route != null || rawConfig.routes != null)) {
+    console.error(`Ignoring top-level routing in ${path.resolve(config)}. Set custom_domains on the target environment in atoms.json.`);
+  }
   delete rawConfig.route;
   delete rawConfig.routes;
   if (settings.custom_domains?.length) {

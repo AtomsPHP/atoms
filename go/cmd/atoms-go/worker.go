@@ -140,7 +140,7 @@ func (w *worker) configure(ctx context.Context, settings environment, flag, comm
 	for i, host := range settings.CustomDomains {
 		settings.CustomDomains[i] = strings.TrimSpace(host)
 	}
-	cfg, err := w.helper(ctx, "config", settings)
+	cfg, err := w.helper(ctx, command, settings)
 	if err != nil {
 		return nil, err
 	}

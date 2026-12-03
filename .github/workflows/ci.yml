@@ -171,8 +171,12 @@ jobs:
       - name: Verify canonical Go module archives for coordinated Go releases
         shell: bash
         run: |
-          version=$(jq -er .version release/manifest.json)
-          if php -r 'exit(version_compare($argv[1], "0.13.0", ">=") ? 0 : 1);' "$version"; then
+          version=$(php -r '
+            require "scripts/release/release.php";
+            $version = readJson("release/manifest.json")["version"];
+            if (releasesGo($version)) echo $version;
+          ')
+          if [[ -n "$version" ]]; then
             bash scripts/release/go-module.sh check "$version"
           fi
       - name: Test compatibility generation
