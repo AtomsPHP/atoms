@@ -24,7 +24,12 @@ export GOPROXY="file://$tmp/proxy"
 (cd go/laravel && go test -mod=readonly -modfile="$tmp/adapter.mod" ./...)
 export GOBIN="$tmp/bin"
 go install "github.com/AtomsPHP/atoms/go/cmd/atoms-go@v$candidate"
-install -m 755 rust/target/debug/atoms-packager "$GOBIN/"
+test "$("$GOBIN/atoms-go" version)" = "$version"
+if [[ -n "${ATOMS_GO_ARCHIVE_BIN:-}" ]]; then
+  install -m 755 "$ATOMS_GO_ARCHIVE_BIN/atoms-go" "$ATOMS_GO_ARCHIVE_BIN/atoms-packager" "$GOBIN/"
+else
+  install -m 755 rust/target/debug/atoms-packager "$GOBIN/"
+fi
 export PATH="$GOBIN:$PATH"
 
 mkdir "$tmp/app"
