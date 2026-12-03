@@ -94,6 +94,15 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/setup-go@v6
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Verify the coordinated Go module requirement and checksums
+        if: startsWith(github.ref, 'refs/tags/')
+        run: bash scripts/release/go-module.sh check "${{ steps.manifest.outputs.version }}"
+
       - name: Validate Composer split artifacts
         run: php scripts/release/release.php validate-splits
 
@@ -295,6 +304,41 @@ jobs:
             fi
           done
 
+  go-cli-archives:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: preflight
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: linux-amd64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: macos-15, target: darwin-arm64 }
+          - { runner: macos-15-intel, target: darwin-amd64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Build Go CLI and shared static packager
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin
+          (cd go && go build -trimpath -o ../dist/bin/atoms-go ./cmd/atoms-go)
+          (cd rust && cargo build --release --locked --bin atoms-packager)
+          cp rust/target/release/atoms-packager dist/bin/
+          cp LICENSE dist/bin/
+          tar -czf "dist/atoms-go-$GITHUB_REF_NAME-${{ matrix.target }}.tar.gz" -C dist/bin .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-cli-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   github-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs:
@@ -302,12 +346,23 @@ jobs:
       - publish-npm
       - sync-mirrors
       - publish-rust-crates
+      - go-cli-archives
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: go-cli-*
+          path: dist
+          merge-multiple: true
+      - name: Tag Go modules at the coordinated release commit
+        run: |
+          git push --atomic origin \
+            "$GITHUB_SHA:refs/tags/go/$GITHUB_REF_NAME" \
+            "$GITHUB_SHA:refs/tags/go/laravel/$GITHUB_REF_NAME"
       - name: Create the immutable GitHub release if absent
         env:
           GH_TOKEN: ${{ github.token }}
@@ -315,7 +370,8 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "$GITHUB_REF_NAME already has a GitHub release; skipping."
           else
-            gh release create "$GITHUB_REF_NAME" \
+            (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --title "Atoms ${{ needs.preflight.outputs.version }}" \

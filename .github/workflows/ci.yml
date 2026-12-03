@@ -9,6 +9,36 @@ permissions:
   contents: read
 
 jobs:
+  laravel-go:
+    name: Laravel for Go and TinyGo reactor
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.0'
+          cache-dependency-path: go/laravel/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cloudflare/worker/package-lock.json
+      - name: Install pinned toolchains and dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/tinygo.tgz" \
+            https://github.com/tinygo-org/tinygo/releases/download/v0.45.0/tinygo0.45.0.linux-amd64.tar.gz
+          echo "a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8  $RUNNER_TEMP/tinygo.tgz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/tinygo.tgz"
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+          (cd rust && cargo build --locked --bin atoms-packager)
+          npm ci --prefix cloudflare/worker
+      - name: Test versioned modules, generated handles and Wrangler packaging
+        run: bash go/tests/cli.sh
+
   laravel-rust:
     name: Laravel for Rust and Rust guest ABI
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 # Releasing Atoms
 
 `manifest.json` is the machine-readable source of truth for the coordinated
-PHP packages, Rust crates, Cloudflare runtime, deploy Action, and compatibility table.
+PHP packages, Rust crates, Go modules and CLI, Cloudflare runtime, deploy Action, and compatibility table.
 Publication workflows reject a release tag unless its status is `ready`.
 
 `php.tested` lists the host PHP versions CI tests. A Laravel release can set
@@ -59,6 +59,14 @@ after Cargo, npm, and the Composer mirrors succeed.
 
 Run `bash rust/release-crates.sh check` after fetching the locked Cargo
 dependencies to build the unpacked crate archives without uploading them.
+
+## Publishing Go modules and the native CLI
+
+Use Go 1.27.0 when preparing a release. The release tool stamps the Go CLI, updates the Laravel adapter’s dependency and computes the shared module’s canonical Go checksums before publication. It uses a temporary local Git repository and the Go toolchain’s module archiver. Rerun `bash scripts/release/go-module.sh sync VERSION` after editing the shared module on the release PR.
+
+The tag preflight checks the adapter dependency and both checksums. The release workflow builds `atoms-go` and `atoms-packager` together on Linux and macOS for amd64 and arm64. It pushes `go/vVERSION` and `go/laravel/vVERSION` at the coordinated commit in one Git transaction, then attaches the archives and `SHA256SUMS` when creating the GitHub release. The release environment needs permission to create these two module tags.
+
+See the [Go installation and Laravel quickstart](../go/README.md).
 
 ## Publishing credentials
 

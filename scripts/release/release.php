@@ -165,6 +165,9 @@ function checkRelease(string $root): void
         $errors[] = 'action/runtime-version is missing or stale';
     }
 
+    if (file_get_contents("{$root}/go/cmd/atoms-go/release.go") !== renderGoVersion($version)) {
+        $errors[] = 'Go CLI release stamp is stale';
+    }
     $cliStamp = "{$root}/packages/cli/src/Release/RuntimeVersion.php";
     $cliContents = is_file($cliStamp) ? (string) file_get_contents($cliStamp) : '';
     if ($cliContents !== renderRuntimeVersion($manifest)) {
@@ -334,6 +337,28 @@ function markdownFilesUnder(string $root, string $relativeDirectory): array
     return $paths;
 }
 
+function renderGoVersion(string $version): string
+{
+    return "// Code generated from release/manifest.json. DO NOT EDIT.\npackage main\n\nconst version = \"{$version}\"\n";
+}
+
+function updateGoRelease(string $root, string $version): void
+{
+    writeTextAtomically("{$root}/go/cmd/atoms-go/release.go", renderGoVersion($version));
+    $path = "{$root}/go/laravel/go.mod";
+    $mod = (string) file_get_contents($path);
+    $mod = preg_replace('~^(\s*(?:require\s+)?github\.com/AtomsPHP/atoms/go )v[^\s]+$~m', '${1}v' . $version, $mod, 1, $matches);
+    if ($matches !== 1 || $mod === null) {
+        throw new RuntimeException('Could not locate the shared Go module requirement in go/laravel/go.mod');
+    }
+    writeTextAtomically($path, $mod);
+    $script = escapeshellarg("{$root}/scripts/release/go-module.sh");
+    passthru('cd ' . escapeshellarg($root) . ' && bash ' . $script . ' sync ' . escapeshellarg($version), $exitCode);
+    if ($exitCode !== 0) {
+        throw new RuntimeException('Could not regenerate the Go module checksum. Install the Go version pinned for the guest toolchain.');
+    }
+}
+
 function generateReleaseArtifacts(string $root): void
 {
     $manifest = readJson("{$root}/release/manifest.json");
@@ -348,6 +373,8 @@ function generateReleaseArtifacts(string $root): void
     if (is_file($cliStamp)) {
         writeTextAtomically($cliStamp, renderRuntimeVersion($manifest));
     }
+
+    writeTextAtomically("{$root}/go/cmd/atoms-go/release.go", renderGoVersion(stringValue($manifest, 'version')));
 
     $supportedCoreStamp = "{$root}/cloudflare/worker/release/supported-core";
     if (is_file($supportedCoreStamp)) {
@@ -480,6 +507,8 @@ function setReleaseVersion(string $root, string $version, string $status): void
     if (is_file($cliStamp)) {
         writeTextAtomically($cliStamp, renderRuntimeVersion($manifest));
     }
+
+    updateGoRelease($root, $version);
 
     $supportedCoreStamp = "{$root}/cloudflare/worker/release/supported-core";
     if (is_file($supportedCoreStamp)) {
