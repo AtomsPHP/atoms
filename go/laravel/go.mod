@@ -3,7 +3,7 @@ module github.com/AtomsPHP/atoms/go/laravel
 go 1.27
 
 require (
-	github.com/AtomsPHP/atoms/go v0.0.0-20261203011825-8908de2f5a36
+	github.com/AtomsPHP/atoms/go v0.0.0-20261203081645-5b35de140596
 	go.laravel.com v0.1.0
 )
 

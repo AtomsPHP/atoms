@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/AtomsPHP/atoms/go/internal/catalog"
 	"github.com/AtomsPHP/atoms/go/wire"
 )
 
@@ -173,6 +172,11 @@ func (c *Context) Dispatch(job string, args any) error {
 	}
 	return c.command("dispatch.enqueue", object{"job": job, "body": string(body)})
 }
+
+// Kept in sync with the framework catalog by TestCallbackFailureCatalog. The
+// guest only needs this single entry, including its remediation text.
+const callbackFailure = "ATOMS-E083: Callback to the monolith for %s/%s::%s failed: %s. Fix: The Atom reached your app but the call did not succeed. Check that the callback route is mounted and reachable from Cloudflare, that the Methods class exists for this Atom type, and that ATOMS_CALLBACK_TIMEOUT_MS is long enough for the endpoint."
+
 func (c *Context) App(dest any, method string, args ...any) error {
 	if args == nil {
 		args = []any{}
@@ -189,7 +193,7 @@ func (c *Context) App(dest any, method string, args ...any) error {
 		Result json.RawMessage `json:"result"`
 	}
 	fail := func(reason string) error {
-		return &Error{Code: "atom_exception", Message: catalog.Message("ATOMS-E083", "atom", c.Identity.Type+"/"+c.Identity.ID, "method", method, "reason", reason)}
+		return &Error{Code: "atom_exception", Message: fmt.Sprintf(callbackFailure, c.Identity.Type, c.Identity.ID, method, reason)}
 	}
 	if r.Status != 200 {
 		// Callback diagnostics include at most 200 printable body bytes.

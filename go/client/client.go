@@ -13,6 +13,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -22,22 +23,28 @@ import (
 )
 
 type Config struct {
-	Endpoint     string
-	Keys         Keys
-	Transport    http.RoundTripper
-	ManifestHash string
-	Attempts     int
-	Backoff      time.Duration
+	Endpoint         string
+	Keys             Keys
+	Transport        http.RoundTripper
+	ManifestHash     string
+	Attempts         int
+	Backoff          time.Duration
+	Timeout          time.Duration // Per HTTP attempt, including reading the body. Defaults to 10 seconds.
+	MaxResponseBytes int64         // Maximum response envelope size. Defaults to 16 MiB.
+	TicketTTL        time.Duration // Default lifetime for Ticket calls with a zero TTL.
 }
 
 type Client struct {
-	endpoint     string
-	keys         Keys
-	transport    http.RoundTripper
-	manifestHash string
-	attempts     int
-	backoff      time.Duration
-	traceparent  string
+	endpoint         string
+	keys             Keys
+	transport        http.RoundTripper
+	manifestHash     string
+	attempts         int
+	backoff          time.Duration
+	traceparent      string
+	timeout          time.Duration
+	maxResponseBytes int64
+	ticketTTL        time.Duration
 }
 
 func (*Client) String() string   { return "client.Client" }
@@ -61,10 +68,26 @@ func New(cfg Config) (*Client, error) {
 	if cfg.Backoff == 0 {
 		cfg.Backoff = 100 * time.Millisecond
 	}
+	if cfg.Timeout == 0 {
+		cfg.Timeout = 10 * time.Second
+	}
+	if cfg.MaxResponseBytes == 0 {
+		cfg.MaxResponseBytes = 16 << 20
+	}
+	if cfg.TicketTTL == 0 {
+		cfg.TicketTTL = time.Minute
+	}
+	if cfg.Timeout < 0 || cfg.MaxResponseBytes < 1 || cfg.MaxResponseBytes == math.MaxInt64 || cfg.TicketTTL.Milliseconds() < 1 {
+		return nil, errors.New("Atoms timeout, maximum response bytes and ticket lifetime must be positive")
+	}
 	if cfg.Attempts < 1 || cfg.Backoff < 0 {
 		return nil, errors.New("Atoms attempts must be positive and backoff must be nonnegative")
 	}
-	return &Client{endpoint: strings.TrimRight(u.String(), "/"), keys: cfg.Keys, transport: cfg.Transport, manifestHash: cfg.ManifestHash, attempts: cfg.Attempts, backoff: cfg.Backoff}, nil
+	return &Client{
+		endpoint: strings.TrimRight(u.String(), "/"), keys: cfg.Keys, transport: cfg.Transport,
+		manifestHash: cfg.ManifestHash, attempts: cfg.Attempts, backoff: cfg.Backoff,
+		timeout: cfg.Timeout, maxResponseBytes: cfg.MaxResponseBytes, ticketTTL: cfg.TicketTTL,
+	}, nil
 }
 
 // WithTraceparent returns a request-scoped copy carrying an incoming trace.
@@ -131,7 +154,10 @@ func Invoke[T any](ctx context.Context, c *Client, atom, id, method string, args
 		return result, err
 	}
 	if err := wire.Unmarshal(value, &result); err != nil {
-		return result, serializationError(err)
+		return result, &Error{
+			Code: "ATOMS-E024", CatalogCode: "ATOMS-E024", Cause: err,
+			Message: catalog.Message("ATOMS-E024", "value", "the response", "type", reflect.TypeFor[T]().String(), "location", atom+"."+method),
+		}
 	}
 	return result, nil
 }
@@ -179,7 +205,9 @@ func (c *Client) execute(ctx context.Context, endpoint string, data []byte, atom
 		if method != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		result, failure := c.send(req, atom, id, method)
+		attemptCtx, cancel := context.WithTimeout(ctx, c.timeout)
+		result, failure := c.send(req.WithContext(attemptCtx), atom, id, method)
+		cancel()
 		if failure == nil {
 			return result, nil
 		}
@@ -189,7 +217,9 @@ func (c *Client) execute(ctx context.Context, endpoint string, data []byte, atom
 		if method == "" {
 			failure.Retryable = false
 		}
-		if !failure.Retryable || i == attempts {
+		// If the server asks for more than our wait budget, leave the retry to
+		// the caller. Retrying ahead of Retry-After would ignore server backpressure.
+		if !failure.Retryable || i == attempts || failure.RetryAfter > c.timeout {
 			return nil, failure
 		}
 		delay := failure.RetryAfter
@@ -199,7 +229,7 @@ func (c *Client) execute(ctx context.Context, endpoint string, data []byte, atom
 			rand.Read(random[:])
 			delay = backoff/2 + time.Duration(float64(backoff/2)*float64(random[0])/255)
 		}
-		timer := time.NewTimer(delay)
+		timer := time.NewTimer(min(delay, c.timeout))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -217,7 +247,10 @@ func (c *Client) send(req *http.Request, atom, id, method string) (json.RawMessa
 	var data []byte
 	if err == nil {
 		defer resp.Body.Close()
-		data, err = io.ReadAll(resp.Body)
+		data, err = io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
+		if int64(len(data)) > c.maxResponseBytes {
+			return nil, &Error{Code: "invalid_response", Status: resp.StatusCode, Message: "Atoms response exceeds configured size limit"}
+		}
 	}
 	if err != nil {
 		message := "Failed to send or read the Atoms request"
@@ -279,8 +312,8 @@ func (c *Client) send(req *http.Request, atom, id, method string) (json.RawMessa
 	if failure.CatalogCode != "" {
 		failure.Message = catalog.Message(failure.CatalogCode, "type", atom, "id", id, "method", method, "class", f.Class, "reason", f.Message, "message", f.Message)
 	}
-	if s, err := strconv.ParseUint(resp.Header.Get("Retry-After"), 10, 63); err == nil && s <= uint64(math.MaxInt64/int64(time.Second)) {
-		failure.RetryAfter = time.Duration(s) * time.Second
+	if s, err := strconv.ParseUint(resp.Header.Get("Retry-After"), 10, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+		failure.RetryAfter = time.Duration(min(s, uint64(math.MaxInt64/int64(time.Second)))) * time.Second
 	}
 	return nil, failure
 }

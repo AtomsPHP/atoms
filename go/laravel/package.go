@@ -5,9 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
+	"net/url"
+	"path"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/AtomsPHP/atoms/go/client"
 	laravel "go.laravel.com"
@@ -57,9 +61,26 @@ func (p Package) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
-	cfg := client.Config{Endpoint: env.String("ATOMS_ENDPOINT", env.String("ATOMS_BASE_URL", "http://127.0.0.1:8787")), Keys: keys, Transport: p.Transport,
-		ManifestHash: env.String("ATOMS_MANIFEST_HASH", ""), Attempts: env.Int("ATOMS_RETRY_ATTEMPTS", 3),
-		Backoff: time.Duration(env.Int("ATOMS_RETRY_BACKOFF_MS", 100)) * time.Millisecond,
+	timeout, err := time.ParseDuration(env.String("ATOMS_TIMEOUT", "10") + "s")
+	if err != nil || timeout <= 0 {
+		return errors.New("ATOMS_TIMEOUT must be positive seconds")
+	}
+	ticketTTL, err := time.ParseDuration(env.String("ATOMS_WS_TICKET_TTL_MS", "60000") + "ms")
+	if err != nil || ticketTTL.Milliseconds() <= 0 {
+		return errors.New("ATOMS_WS_TICKET_TTL_MS must be positive milliseconds")
+	}
+	attempts := env.Int("ATOMS_MAX_ATTEMPTS", 3)
+	if _, ok := env.Lookup("ATOMS_MAX_ATTEMPTS"); !ok {
+		attempts = env.Int("ATOMS_RETRY_ATTEMPTS", 3)
+	}
+	if attempts < 1 {
+		return errors.New("Atoms maximum attempts must be positive")
+	}
+	cfg := client.Config{
+		Endpoint: env.String("ATOMS_ENDPOINT", env.String("ATOMS_BASE_URL", "")), Keys: keys, Transport: p.Transport,
+		ManifestHash: env.String("ATOMS_MANIFEST_HASH", ""), Attempts: attempts, Timeout: timeout, TicketTTL: ticketTTL,
+		MaxResponseBytes: int64(env.Int("ATOMS_MAX_RESPONSE_BYTES", 16<<20)),
+		Backoff:          time.Duration(env.Int("ATOMS_RETRY_BACKOFF_MS", 100)) * time.Millisecond,
 	}
 	c, err := client.New(cfg)
 	if err != nil {
@@ -67,7 +88,7 @@ func (p Package) Register(app *laravel.Registrar) error {
 	}
 	app.Services(c)
 	recv := receiver{keys: []client.Keys{keys}, methods: make(map[string]Methods), jobs: make(map[string]Job),
-		window: int64(env.Int("ATOMS_CALLBACK_TIMESTAMP_WINDOW", 300)), limit: int64(env.Int("ATOMS_CALLBACK_MAX_BODY_BYTES", 1024*1024))}
+		window: nonceSeconds(env, "ATOMS_CALLBACK_TIMESTAMP_WINDOW", 300), limit: int64(env.Int("ATOMS_CALLBACK_MAX_BODY_BYTES", 1024*1024))}
 	if previous := env.String("ATOMS_SHARED_SECRET_PREVIOUS", ""); strings.Trim(previous, " \r\n\t\v\f") != "" {
 		key, err := client.DeriveKeys(previous)
 		if err != nil {
@@ -89,17 +110,46 @@ func (p Package) Register(app *laravel.Registrar) error {
 		app.Jobs(job.instance)
 	}
 	recv.nonces = newNonces(app, recv.window)
-	path := env.String("ATOMS_CALLBACK_PATH", "/atoms/callback")
-	if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#{}") || recv.limit <= 0 || recv.limit >= 1<<62 {
+	if recv.window < 0 || recv.window > math.MaxInt32 {
+		// An invalid window disables the nonce store. Preserve signature and
+		// timestamp checks before returning its configuration error.
+		recv.window = 300
+	}
+	callbackPath := env.String("ATOMS_CALLBACK_PATH", "/atoms/callback")
+	if !validCallbackPath(callbackPath) || recv.limit <= 0 || recv.limit >= 1<<62 {
 		return errors.New("invalid Atoms callback path or body limit")
 	}
-	app.Bare(func(r *routing.Router, _ *config.Config) { r.Handle(http.MethodPost+" "+path, &recv) })
+	app.Middleware(func(m *laravel.Middleware) {
+		m.Global.Prepend(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			if trace := r.Header.Get("traceparent"); trace != "" {
+				r = r.WithContext(context.WithValue(r.Context(), traceKey{}, trace))
+			}
+			return next(r)
+		}))
+	})
+	app.Bare(func(r *routing.Router, _ *config.Config) { r.Handle(http.MethodPost+" "+callbackPath, &recv) })
 	return nil
+}
+
+type traceKey struct{}
+
+func validCallbackPath(value string) bool {
+	if !strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") || strings.ContainsAny(value, "?#{}") || path.Clean(value) != value {
+		return false
+	}
+	if strings.IndexFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return false
+	}
+	_, err := url.PathUnescape(value)
+	return err == nil
 }
 
 // From resolves the client registered in this application's request or job context.
 func From(ctx context.Context) *client.Client {
 	c := laravel.ServicesOf[*client.Client](ctx)
+	if trace, ok := ctx.Value(traceKey{}).(string); ok {
+		return c.WithTraceparent(trace)
+	}
 	if r, ok := ctx.(*web.Request); ok {
 		return c.WithTraceparent(r.Header.Get("traceparent"))
 	}

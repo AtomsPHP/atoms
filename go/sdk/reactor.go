@@ -3,6 +3,7 @@
 package sdk
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"runtime"
@@ -19,7 +20,12 @@ func hostTransaction(token uint32) uint32
 
 var buffers = map[uint32][]byte{}
 
-func addr(buf []byte) uint32 { return uint32(uintptr(unsafe.Pointer(&buf[0]))) }
+func addr(buf []byte) uint32 {
+	if len(buf) == 0 {
+		panic("empty guest buffer")
+	}
+	return uint32(uintptr(unsafe.Pointer(&buf[0])))
+}
 func owned(p, n uint32) []byte {
 	b, ok := buffers[p]
 	if !ok || n == 0 || uint32(len(b)) != n {
@@ -28,9 +34,6 @@ func owned(p, n uint32) []byte {
 	return b
 }
 func retain(b []byte) uint32 {
-	if len(b) == 0 {
-		panic("empty guest buffer")
-	}
 	p := addr(b)
 	buffers[p] = b
 	return p
@@ -212,7 +215,9 @@ func Poll(p, n uint32) uint64 {
 	resume := r.waiting
 	r.waiting = nil
 	select {
-	case resume <- owned(p, n):
+	// The host frees this input as soon as Poll returns. Another pending
+	// goroutine may produce the next step before this receiver decodes it.
+	case resume <- bytes.Clone(owned(p, n)):
 	case <-r.done:
 	}
 	return r.next()

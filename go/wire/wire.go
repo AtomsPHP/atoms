@@ -19,11 +19,11 @@ func Marshal(value any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return transform(data, true)
+	return transform(data, true, value)
 }
 
 func Unmarshal(data []byte, destination any) error {
-	plain, err := transform(data, false)
+	plain, err := transform(data, false, nil)
 	if err != nil {
 		return err
 	}
@@ -32,10 +32,10 @@ func Unmarshal(data []byte, destination any) error {
 	return decoder.Decode(destination)
 }
 
-func transform(data []byte, outgoing bool) ([]byte, error) {
+func transform(data []byte, outgoing bool, source any) ([]byte, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
-	value, err := read(decoder, outgoing)
+	value, err := read(decoder, outgoing, source, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func transform(data []byte, outgoing bool) ([]byte, error) {
 	return json.Marshal(value)
 }
 
-func read(d *json.Decoder, outgoing bool) (any, error) {
+func read(d *json.Decoder, outgoing bool, source any, path []any) (any, error) {
 	t, err := d.Token()
 	if err != nil {
 		return nil, err
@@ -59,18 +59,24 @@ func read(d *json.Decoder, outgoing bool) (any, error) {
 			return v, nil
 		}
 		n, err := v.Int64()
+		if err == nil && n >= -safeMax && n <= safeMax {
+			return n, nil
+		}
+		if !outgoing || isFloatAt(source, path) {
+			if _, err := v.Float64(); err != nil {
+				return nil, err
+			}
+			return v, nil
+		}
 		if err != nil {
 			return nil, fmt.Errorf("integer outside signed 64-bit range: %w", err)
 		}
-		if outgoing && (n > safeMax || n < -safeMax) {
-			return map[string]string{tag: strconv.FormatInt(n, 10)}, nil
-		}
-		return n, nil
+		return map[string]string{tag: strconv.FormatInt(n, 10)}, nil
 	case json.Delim:
 		if v == '[' {
 			items := []any{}
 			for d.More() {
-				item, err := read(d, outgoing)
+				item, err := read(d, outgoing, source, append(path, len(items)))
 				if err != nil {
 					return nil, err
 				}
@@ -92,7 +98,7 @@ func read(d *json.Decoder, outgoing bool) (any, error) {
 			if _, exists := object[name]; exists {
 				return nil, errors.New("duplicate JSON field")
 			}
-			object[name], err = read(d, outgoing)
+			object[name], err = read(d, outgoing, source, append(path, name))
 			if err != nil {
 				return nil, err
 			}

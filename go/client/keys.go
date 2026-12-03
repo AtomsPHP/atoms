@@ -27,6 +27,9 @@ type Keys struct {
 func (Keys) String() string   { return "client.Keys" }
 func (Keys) GoString() string { return "client.Keys" }
 
+// BearerToken returns the derived authorization credential for Worker requests.
+func (k Keys) BearerToken() string { return k.bearer }
+
 func DeriveKeys(root string) (Keys, error) {
 	text := strings.Trim(root, " \t\r\n\v\f")
 	decoded, err := base64.StdEncoding.Strict().DecodeString(text)
@@ -44,6 +47,9 @@ func DeriveKeys(root string) (Keys, error) {
 }
 
 func (k Keys) VerifyCallback(timestamp, nonce, signature string, body []byte) bool {
+	if strings.ContainsAny(timestamp+nonce+signature, "\r\n") {
+		return false
+	}
 	sig, err := base64.StdEncoding.Strict().DecodeString(signature)
 	if err != nil || len(k.callback) != sha256.Size || len(sig) != sha256.Size {
 		return false
@@ -60,6 +66,9 @@ type Ticket struct {
 }
 
 func (c *Client) Ticket(atom, id string, claims map[string]string, ttl time.Duration) (Ticket, error) {
+	if ttl == 0 {
+		ttl = c.ticketTTL
+	}
 	var nonce [16]byte
 	rand.Read(nonce[:])
 	return c.keys.sign(atom, id, claims, time.Now().UnixMilli(), ttl, nonce)
