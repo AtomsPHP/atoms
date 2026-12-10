@@ -301,7 +301,7 @@ func TestMemoryNonceStoreCapacityAndExpiry(t *testing.T) {
 func TestRedisCommandFailureIsUnavailable(t *testing.T) {
 	app, _ := fixtureApp(t, map[string]string{"ATOMS_CALLBACK_NONCE_DRIVER": "redis"})
 	ctx := app.Context(t.Context())
-	redis.From(ctx).Add("default", config.RedisConnection{URL: "unix://" + filepath.Join(t.TempDir(), "absent.sock") + "?max_retries=-1"})
+	redis.Manager(ctx).Add("default", config.RedisConnection{URL: "unix://" + filepath.Join(t.TempDir(), "absent.sock") + "?max_retries=-1"})
 	req := signed(t, fixtureRoot, []byte("{}"), time.Now().Unix(), "redis", "job")
 	rr := httptest.NewRecorder()
 	app.ServeHTTP(rr, req)
