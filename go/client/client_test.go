@@ -8,11 +8,14 @@ import (
 	"errors"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
+	"testing/iotest"
+	"testing/synctest"
 	"time"
 )
 
@@ -77,14 +80,14 @@ func TestTypedInvokePreservesTraceDTOsAndRetries(t *testing.T) {
 		if r.URL.EscapedPath() != "/prefix/invoke/Room/x%2Fy/add" {
 			t.Fatal(r.URL)
 		}
+		if attempts == 1 {
+			return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+		}
 		data, err := io.ReadAll(r.Body)
 		if err != nil || string(data) != `{"args":[{"count":{"$atoms_int64":"-9223372036854775808"}}]}` {
 			t.Fatal(string(data), err)
 		}
-		switch attempts {
-		case 1:
-			return nil, io.ErrUnexpectedEOF
-		case 2:
+		if attempts == 2 {
 			return response(429, `{"error":{"code":"rate_limited"}}`), nil
 		}
 		return response(200, `{"result":{"count":{"$atoms_int64":"9223372036854775807"}}}`), nil
@@ -137,25 +140,84 @@ func TestDestroyAndDeadlineAreNeverRetried(t *testing.T) {
 	}
 }
 
-func TestAttemptLimitsAndRetryAfterBudget(t *testing.T) {
-	calls := 0
-	c := configured(t, func(req *http.Request) (*http.Response, error) {
-		calls++
-		deadline, ok := req.Context().Deadline()
-		if !ok || time.Until(deadline) > 10*time.Second {
-			t.Fatal("attempt missing default deadline")
-		}
-		resp := response(429, `{"error":{"code":"rate_limited"}}`)
-		resp.Header.Set("Retry-After", "300")
-		return resp, nil
-	})
-	_, err := Invoke[int](t.Context(), c, "Counter", "a", "increment")
-	var failure *Error
-	if calls != 1 || !errors.As(err, &failure) || failure.RetryAfter != 5*time.Minute {
-		t.Fatal(calls, err)
+func TestInvokeStopsWhenTurnOutcomeIsUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		send roundTrip
+		want error
+	}{
+		{"timeout awaiting response", func(req *http.Request) (*http.Response, error) {
+			<-req.Context().Done()
+			return nil, req.Context().Err()
+		}, context.DeadlineExceeded},
+		{"lost response", func(*http.Request) (*http.Response, error) {
+			return nil, io.ErrUnexpectedEOF
+		}, io.ErrUnexpectedEOF},
+		{"truncated body", func(*http.Request) (*http.Response, error) {
+			resp := response(200, "")
+			resp.Body = io.NopCloser(iotest.ErrReader(io.ErrUnexpectedEOF))
+			return resp, nil
+		}, io.ErrUnexpectedEOF},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				calls := 0
+				c := configured(t, func(req *http.Request) (*http.Response, error) {
+					calls++
+					return tc.send(req)
+				})
+				_, err := Invoke[int](t.Context(), c, "Counter", "a", "increment")
+				var failure *Error
+				if calls != 1 || !errors.As(err, &failure) || failure.Code != "transport" || failure.Retryable || !errors.Is(err, tc.want) {
+					t.Fatal(calls, err)
+				}
+			})
+		})
 	}
+}
 
-	c.transport = roundTrip(func(*http.Request) (*http.Response, error) { return response(200, `{"result":1}`), nil })
+func TestRetryAfterCanOutlastAttemptAndRespectsCallerDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		calls := 0
+		c := configured(t, func(req *http.Request) (*http.Response, error) {
+			calls++
+			deadline, ok := req.Context().Deadline()
+			if !ok || time.Until(deadline) != 10*time.Second {
+				t.Fatal("attempt missing default deadline")
+			}
+			if calls == 2 {
+				return response(200, `{"result":1}`), nil
+			}
+			resp := response(429, `{"error":{"code":"rate_limited"}}`)
+			resp.Header.Set("Retry-After", "300")
+			return resp, nil
+		})
+		value, err := Invoke[int](t.Context(), c, "Counter", "a", "increment")
+		if err != nil || value != 1 || calls != 2 || time.Since(start) != 5*time.Minute {
+			t.Fatal(value, err, calls, time.Since(start))
+		}
+
+		calls = 0
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		if _, err := Invoke[int](ctx, c, "Counter", "a", "increment"); !errors.Is(err, context.DeadlineExceeded) || calls != 1 {
+			t.Fatal(calls, err)
+		}
+
+		calls = 0
+		c.attempts = 1
+		_, err = Invoke[int](t.Context(), c, "Counter", "a", "increment")
+		var failure *Error
+		if calls != 1 || !errors.As(err, &failure) || failure.RetryAfter != 5*time.Minute {
+			t.Fatal(calls, err)
+		}
+	})
+}
+
+func TestResponseLimitsAndDecodeErrors(t *testing.T) {
+	var failure *Error
+	c := configured(t, func(*http.Request) (*http.Response, error) { return response(200, `{"result":1}`), nil })
 	c.maxResponseBytes = int64(len(`{"result":1}`))
 	if value, err := Invoke[int](t.Context(), c, "Counter", "a", "read"); err != nil || value != 1 {
 		t.Fatal(value, err)
@@ -185,5 +247,32 @@ func TestTicketDefaultAndCanonicalCallbackFields(t *testing.T) {
 	}
 	if c.keys.BearerToken() == vectorRoot {
 		t.Fatal("root returned by BearerToken")
+	}
+}
+
+func TestInvokeMapsErrorFramesWithClass(t *testing.T) {
+	for _, tc := range []struct {
+		code, catalogCode, remoteClass string
+		retryable                      bool
+	}{
+		{"atom_exception", "ATOMS-E063", "RuntimeException", false},
+		{"turn_deadline_exceeded", "ATOMS-E061", "", false},
+		{"internal", "", "", true},
+		{"unrecognized_code", "", "", false},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			c := configured(t, func(*http.Request) (*http.Response, error) {
+				return response(500, `{"error":{"code":"`+tc.code+`","class":"RuntimeException","message":"failed"}}`), nil
+			})
+			c.attempts = 1
+			_, err := Invoke[int](t.Context(), c, "Counter", "one", "increment")
+			var failure *Error
+			if !errors.As(err, &failure) {
+				t.Fatalf("expected worker error, got %v", err)
+			}
+			if failure.Code != tc.code || failure.CatalogCode != tc.catalogCode || failure.Class != tc.remoteClass || failure.Retryable != tc.retryable {
+				t.Errorf("code=%q catalog=%q class=%q retryable=%t", failure.Code, failure.CatalogCode, failure.Class, failure.Retryable)
+			}
+		})
 	}
 }

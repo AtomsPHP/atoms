@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -217,9 +218,7 @@ func (c *Client) execute(ctx context.Context, endpoint string, data []byte, atom
 		if method == "" {
 			failure.Retryable = false
 		}
-		// If the server asks for more than our wait budget, leave the retry to
-		// the caller. Retrying ahead of Retry-After would ignore server backpressure.
-		if !failure.Retryable || i == attempts || failure.RetryAfter > c.timeout {
+		if !failure.Retryable || i == attempts {
 			return nil, failure
 		}
 		delay := failure.RetryAfter
@@ -228,8 +227,9 @@ func (c *Client) execute(ctx context.Context, endpoint string, data []byte, atom
 			var random [1]byte
 			rand.Read(random[:])
 			delay = backoff/2 + time.Duration(float64(backoff/2)*float64(random[0])/255)
+			delay = min(delay, c.timeout)
 		}
-		timer := time.NewTimer(min(delay, c.timeout))
+		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -253,11 +253,17 @@ func (c *Client) send(req *http.Request, atom, id, method string) (json.RawMessa
 		}
 	}
 	if err != nil {
-		message := "Failed to send or read the Atoms request"
+		// A failed dial precedes the request. Other transport errors can arrive
+		// after the Worker has committed the turn, including a truncated reply.
+		var op *net.OpError
+		dialFailed := resp == nil && errors.As(err, &op) && op.Op == "dial"
+		message := "Invoke response unavailable. The turn may have run."
 		if method == "" {
 			message = "Destroy response unavailable; outcome unknown"
+		} else if dialFailed {
+			message = "Failed to connect to the Atoms Worker"
 		}
-		return nil, &Error{Code: "transport", Message: message, Cause: err, Retryable: true}
+		return nil, &Error{Code: "transport", Message: message, Cause: err, Retryable: dialFailed}
 	}
 	success := resp.StatusCode >= 200 && resp.StatusCode < 300
 	var env struct {
