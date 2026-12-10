@@ -37,7 +37,7 @@ For development builds, `ATOMS_PACKAGER_BIN` can point to the corresponding inst
 
 ## Create a counter
 
-Start from the Laravel for Go starter (`go.laravel.com` v0.1.0). Add the versioned native client, guest SDK and framework adapter. Install the matching Worker scaffold and its pinned Wrangler.
+Start from the Laravel for Go starter (`go.laravel.com` v0.3.0). Add the versioned native client, guest SDK and framework adapter. Install the matching Worker scaffold and its pinned Wrangler.
 
 ```sh
 git clone --depth 1 https://github.com/laravel/go.git counter-app

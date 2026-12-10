@@ -54,7 +54,9 @@ The native adapter, guest SDK and packager have local crate version 0.1.0. These
 
 ## Laravel for Go
 
-The native adapter targets `go.laravel.com` v0.1.0. Add `laravelatoms.Package{}` to the starter's `laravel.Options.Packages`. A handler resolves the client with `laravelatoms.From(r)` and calls a generated handle. Each guest and its typed contract live in the application module. The [consumer quickstart](../go/README.md) includes the release tools and a native counter route.
+The native adapter targets `go.laravel.com` v0.3.0. Add `laravelatoms.Package{}` to the starter's `laravel.Options.Packages`. A handler resolves the client with `laravelatoms.From(r)` and calls a generated handle. Each guest and its typed contract live in the application module. The [consumer quickstart](../go/README.md) includes the release tools and a native counter route.
+
+An invocation retries a failed dial or a retryable Worker error. If the response is lost or the attempt times out after sending the request, the Go client returns a non-retryable transport error because the turn may already have committed. Set a deadline on the caller's context to bound the total time spent on attempts and `Retry-After` waits.
 
 | Capability | Implementation | Verification |
 | --- | --- | --- |

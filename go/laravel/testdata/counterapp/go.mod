@@ -3,15 +3,16 @@ module example.com/atoms-counter
 go 1.27.0
 
 require (
-	github.com/AtomsPHP/atoms/go v0.0.0-20261203012202-2de02c522aa1
-	github.com/AtomsPHP/atoms/go/laravel v0.0.0-20261203012157-af3198ac166f
-	go.laravel.com v0.1.0
+	github.com/AtomsPHP/atoms/go v0.0.0-20261210055411-2c64c4f4f24d
+	github.com/AtomsPHP/atoms/go/laravel v0.0.0-20261210055411-2c64c4f4f24d
+	go.laravel.com v0.3.0
 )
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
