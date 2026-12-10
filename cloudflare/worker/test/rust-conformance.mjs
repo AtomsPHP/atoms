@@ -12,6 +12,7 @@ import { arch, platform } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unstable_dev } from 'wrangler';
+import { phpRuntime } from '../scripts/lib/php-runtimes.mjs';
 
 const directory = resolve(process.argv[2]);
 process.chdir(directory);
@@ -231,7 +232,8 @@ try {
 		assert.equal(await call('control','getValue',[],'Counter'),2);
 		const php = await info('control','Counter');
 		assert.equal(php.php_booted,true);
-		timings.php_wasm_bytes = statSync(resolve(directory,'.php-wasm/8_3_32/php_8_3.wasm')).size;
+		const interpreter = phpRuntime('8.3');
+		timings.php_wasm_bytes = statSync(resolve(directory, 'node_modules', interpreter.package, interpreter.wasm.path)).size;
 		timings.php_boot_ms = php.php_boot_ms;
 		timings.php_memory_bytes = php.guest_memory_bytes;
 		const manifest = fileURLToPath(new URL('../../../rust/Cargo.toml', import.meta.url));

@@ -1,0 +1,18 @@
+{
+  "package": "@atomsphp/php-wasm-8-5",
+  "version": "8.5.13-atoms.10",
+  "wasm": {
+    "path": "php_8_5.wasm",
+    "bytes": 31741197,
+    "sha256": "d8df0dfd25fccddd2cdfc505ff7cd38279b0dcbed02df1c8a7fbfc3e7fd08cfe"
+  },
+  "glue": {
+    "path": "php_8_5.js",
+    "bytes": 234426,
+    "sha256": "161bc12a00cb0584a5d4f4c0d64a2fc0200f71baf2f4336fbac8e954835a039c"
+  },
+  "sha256": "fd67b51fa78fb88c25803bae324b79e6af2651f22f1343e5fffa6134dd910aec",
+  "integrity": "sha512-lHDry8Af8B2yTQ0v6r4TGJVJ5Kw1c4yk8vwUQ1VlaTLabTjpX7vnkqQLKC/8HAnNPOt1Vhpyeb6uJ6jYh+oWEw==",
+  "packedBytes": 187093417,
+  "unpackedBytes": 209043813
+}

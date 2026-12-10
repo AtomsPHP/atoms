@@ -70,7 +70,7 @@ credentials. Use `--outdir <directory>` to keep the packaged files. See
 
 To restore a selected Worker version, follow [Rollback](/guides/rollback/).
 
-After changing `php` in `atoms.json`, run `atoms dev --env <environment>` to rebuild the staged bundle. The `--no-build` option requires a staged bundle compatible with the installed Worker (the staged Rust ABI, when present, must match `atoms-worker/release/rust-abi`, and the staged PHP series, when present, must match `atoms.json`). `atoms deploy` prints the exact PHP interpreter version when staging PHP Atoms before invoking Wrangler. With `--bundle`, the saved manifest selects the PHP series, even if the project's current setting differs.
+After changing `php` in `atoms.json`, rerun the matching scaffold upgrade and `npm ci` if the new minor is missing from the Worker directory. Run `atoms dev --env <environment>` to rebuild the staged bundle. The `--no-build` option requires a staged bundle compatible with the installed Worker (the staged Rust ABI, when present, must match `atoms-worker/release/rust-abi`, and the staged PHP series, when present, must match `atoms.json`). `atoms deploy` prints the exact PHP interpreter version when staging PHP Atoms before invoking Wrangler. With `--bundle`, the saved manifest selects the PHP series, even if the project's current setting differs.
 
 ## Command options
 

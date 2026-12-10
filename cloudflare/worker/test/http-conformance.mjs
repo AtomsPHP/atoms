@@ -15,7 +15,7 @@ let held;
 let oversizedHook;
 let closedStalls = 0;
 const recorder = createServer(async (req, res) => {
-	const hit = { path: req.url, method: req.method, headers: req.headers };
+	const hit = { arrivedAt: performance.now(), path: req.url, method: req.method, headers: req.headers };
 	hits.push(hit); // Count arrival even if a caller disconnects before sending its last byte.
 	const chunks = [];
 	for await (const chunk of req) chunks.push(chunk);
@@ -219,10 +219,18 @@ try {
 	console.log('HTTP policy, byte limits, body timeout, serialization, durability and lifecycle passed');
 
 	await withWorker({ ATOMS_TURN_DEADLINE_MS: '450', ATOMS_HTTP_TIMEOUT_MS: '3000' }, async invoke => {
-		for (const steps of [['stall', 'app'], ['slowApp', 'ok']]) {
+		// Activate this PHP instance before measuring a turn that spends its budget on I/O.
+		assert.equal(await invoke('writes', []), 0);
+		for (const [steps, firstPath] of [[['stall', 'app'], '/stall'], [['slowApp', 'ok'], '/callback']]) {
 			const before = hits.length;
-			assert.deepEqual(await invoke('requests', [steps]), ['ATOMS-E061', 'ATOMS-E061']);
-			assert.equal(hits.length, before + 1, 'the latched second call must not reach the recorder');
+			const start = performance.now();
+			const result = await invoke('requests', [steps]);
+			const elapsed = Math.round(performance.now() - start);
+			const arrivals = hits.slice(before).map(hit => `${hit.path} at ${Math.round(hit.arrivedAt - start)} ms`);
+			const timing = `${steps.join(' → ')} took ${elapsed} ms, recorder arrivals [${arrivals.join(', ')}]`;
+			assert.deepEqual(result, ['ATOMS-E061', 'ATOMS-E061'], timing);
+			assert.equal(hits.length, before + 1, 'the latched second call must not reach the recorder. ' + timing);
+			assert.equal(hits[before].path, firstPath, timing);
 			assert.deepEqual(await invoke('requests', [['app', 'ok']]), ['app-ok', 204]);
 		}
 		await assert.rejects(invoke('writeThenFetch', []), /turn_deadline_exceeded/);

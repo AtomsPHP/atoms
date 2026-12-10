@@ -5,6 +5,18 @@ the seven Rust crates, the Cloudflare runtime, and deploy Action use one coordin
 
 ## [Unreleased]
 
+- The Cloudflare Worker packages PHP 8.3, 8.4 and 8.5 from upstream PHP with
+  an Atoms Rust bridge and JavaScript loader. Each interpreter tarball includes
+  its matching sources and build record. New Worker scaffolds install the PHP
+  minor selected in `atoms.json` (8.3 by default). Use `--php all` when a scaffold
+  needs to deploy saved bundles for multiple minors.
+- The PHP guest now uses OpenSSL 3.5.9. It omits `OPENSSL_SSLV23_PADDING`
+  and rejects numeric RSA padding mode 2.
+- The PHP guest no longer provides the Playground DNS polyfill. Calls to
+  `checkdnsrr()`, `dns_get_record()`, `getmxrr()` or their aliases
+  `dns_check_record()` and `dns_get_mx()` now raise an undefined-function
+  error. This also applies to vendor code that runs inside an Atom.
+
 ## [0.12.1] - 2026-12-01
 
 - The seven Rust crates now use the same version and release tag as the Atoms

@@ -75,10 +75,20 @@ them.
 
 ## The Worker side
 
-`npm ci` fetches the pinned PHP interpreters from Playground. The `prepare`
+Use Node 22.15 or later for Worker qualification. The inventory generator
+(`gen-runtime-functions.mjs`), package inspector (`inspect.mjs`) and Worker
+unit tests use the synchronous Wasm loader hook introduced in Node 22.15.
+
+`npm ci` installs the three pinned `@atomsphp/php-wasm-*` interpreters. The `prepare`
 script verifies each Wasm binary and its JavaScript glue, then stages them in
 the gitignored `cloudflare/worker/.php-wasm/`. Each Worker bundle imports the
 pair for its selected PHP version. See `cloudflare/README.md`.
+
+CI reuses a previously reproduced package when its recipe, archived sources,
+release pin and qualification workflow match. It verifies the cached tarball
+against the reviewed SHA-256 and boots it again. A pull request without a
+matching cache builds each missing interpreter on two independent runners.
+Manual qualification and release tags always run both builds.
 
 The conformance suite needs no Cloudflare account, no API token and no
 secret. It runs entirely against `wrangler dev` on localhost.

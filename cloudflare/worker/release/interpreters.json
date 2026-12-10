@@ -1,0 +1,56 @@
+{
+  "8.3": {
+    "package": "@atomsphp/php-wasm-8-3",
+    "version": "8.3.32-atoms.10",
+    "wasm": {
+      "path": "php_8_3.wasm",
+      "bytes": 28183961,
+      "sha256": "4c160f390d84b43fb4259736560754d8aac6f2868959a0d62b2ce15d5ea81735"
+    },
+    "glue": {
+      "path": "php_8_3.js",
+      "bytes": 234013,
+      "sha256": "df092c676b5f19c8a18f0d21e37ad3645c71be86c41c0b29f1423c1b4d7f5167"
+    },
+    "sha256": "27f74b99f755fdeac1d4909183708515b2f6e7a745c89e74ff45aeb0d60c9441",
+    "integrity": "sha512-PnnfTb2IyGvAp/mzly2hEQCeZE0n22Sy5vC7MnU2Ec6W6G6sEX9MEAimYFgxMxHaWTst1wA8yFDDiFs0CcnMGQ==",
+    "packedBytes": 182123875,
+    "unpackedBytes": 201509261
+  },
+  "8.4": {
+    "package": "@atomsphp/php-wasm-8-4",
+    "version": "8.4.28-atoms.10",
+    "wasm": {
+      "path": "php_8_4.wasm",
+      "bytes": 30457436,
+      "sha256": "1134c53f01472be420adc19960be286e169c2e4c994b6203dc35470164a35ead"
+    },
+    "glue": {
+      "path": "php_8_4.js",
+      "bytes": 235056,
+      "sha256": "9e984af8208b21e688f8f936366a60afe0559c9e67fd7d9752cd39c8b156f55f"
+    },
+    "sha256": "785bf448ad57a360e268602d5f8ac753cffb2854479d5e22bf3e2b3ae8e295cc",
+    "integrity": "sha512-MuEH8HH00KxfuHWDnPbNgig91MmnG9C7PCYiO4rrs6CdyzN/o8WNcakNEolWbaqGpNR3cPLoPvKsTSyzHnA16Q==",
+    "packedBytes": 185769564,
+    "unpackedBytes": 206676070
+  },
+  "8.5": {
+    "package": "@atomsphp/php-wasm-8-5",
+    "version": "8.5.13-atoms.10",
+    "wasm": {
+      "path": "php_8_5.wasm",
+      "bytes": 31741197,
+      "sha256": "d8df0dfd25fccddd2cdfc505ff7cd38279b0dcbed02df1c8a7fbfc3e7fd08cfe"
+    },
+    "glue": {
+      "path": "php_8_5.js",
+      "bytes": 234426,
+      "sha256": "161bc12a00cb0584a5d4f4c0d64a2fc0200f71baf2f4336fbac8e954835a039c"
+    },
+    "sha256": "fd67b51fa78fb88c25803bae324b79e6af2651f22f1343e5fffa6134dd910aec",
+    "integrity": "sha512-lHDry8Af8B2yTQ0v6r4TGJVJ5Kw1c4yk8vwUQ1VlaTLabTjpX7vnkqQLKC/8HAnNPOt1Vhpyeb6uJ6jYh+oWEw==",
+    "packedBytes": 187093417,
+    "unpackedBytes": 209043813
+  }
+}

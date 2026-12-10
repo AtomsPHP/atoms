@@ -47,12 +47,12 @@ with tempfile.TemporaryDirectory() as temp:
     (root / 'worker.js').symlink_to(RECIPE / f'test/{worker}.js')
     for name in ['bridge.js', 'int64.js', 'config.js', 'errors.js']:
         (root / name).symlink_to(RECIPE.parents[1] / 'worker/src' / name)
-    (root / 'loader.js').symlink_to(RECIPE / 'loader.js')
+    (root / 'loader.js').symlink_to(RECIPE.parents[1] / 'worker/src/embed-loader.js')
     (root / 'guest.php').symlink_to(guest)
     (root / 'timestamps.php').symlink_to(RECIPE / 'test/timestamps.php')
     (root / 'parity.php').symlink_to(RECIPE / 'test/parity.php')
-    (root / 'inspect-guest.php').symlink_to(RECIPE.parent / 'inspect-guest.php')
     (root / 'loader-probe.php').symlink_to(RECIPE / 'test/loader-probe.php')
+    (root / 'inspect-guest.php').symlink_to(RECIPE.parent / 'inspect-guest.php')
     (root / 'proof.capnp').write_text((RECIPE / 'test/proof.capnp').read_text())
     (root / 'sqlite').mkdir()
     command = [args.workerd.resolve(), 'test', '-d', f'disk={root / "sqlite"}', root / 'proof.capnp']

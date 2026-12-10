@@ -965,6 +965,7 @@ export class AtomDurableObject extends DurableObject {
 		if (runtime !== 'php') throw new AtomsError('internal', 'Unsupported Atom runtime');
 		const { bootPHP, composeBootCode, mkdirp, writeGuestFile } = bundle.phpHost;
 		const php = await bootPHP(bundle.asyncifyLoader, {
+			stderrMaxChars: this.config.phpStderrMaxChars,
 			onSync: (msg) => this.bridge.handleSync(msg),
 			onPark: (msg, reply) => this.handlePark(msg, reply),
 		});
@@ -1247,7 +1248,7 @@ export class AtomDurableObject extends DurableObject {
 			(/** @type {any} */ r) =>
 				this.settleRun(
 					instance,
-					`the PHP bootstrap returned (exit ${r?.exitCode ?? '?'}): ${String(r?.errors ?? '').slice(0, 2000)}`
+					`the PHP bootstrap returned (exit ${r?.exitCode ?? '?'}): ${r?.errors ?? ''}`
 				),
 			(/** @type {any} */ e) =>
 				this.settleRun(instance, `the PHP bootstrap threw: ${e?.name ?? 'Error'}: ${e?.message ?? String(e)}`)
