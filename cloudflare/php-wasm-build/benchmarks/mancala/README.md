@@ -1,5 +1,11 @@
 # Local PHP interpreter benchmarks
 
+## Shipping atoms.10 compared with atoms.9
+
+Both tagged installers ran the same Mancala application on one local aarch64 host. Across 20 rooms, PHP 8.4 median cold HTTP latency went from 147.7 to 142.9 ms and warm p95 went from 14.7 to 15.1 ms. Cold HTTP p95 rose from 169.5 to 198.0 ms on PHP 8.3 and from 169.1 to 208.1 ms on PHP 8.5. The report also covers browser returns after verified eviction. The historical #228 comparisons below ran on a different host. [Mancala results and raw samples](atoms.10/README.md)
+
+In 30 paired samples per PHP minor, fetching 256 buffered PDO rows with eight columns took 3.06–3.54 ms at the median on atoms.9 and 0.65–0.70 ms on atoms.10. All 64 warnings appeared once on stderr. The fatal diagnostic retained the exception message and stack within the 2,000-character limit. [PDO and diagnostic results and raw samples](atoms.10/runtime/README.md)
+
 ## Comparison with #228 on atoms.9
 
 This run compares stack #228 at `321a2906` with the atoms.9 packages from the installer recorded in the raw samples, `be23c76`. The annotated tag `benchmark/mancala-atoms.9` preserves that commit. Both ran the Mancala application at `baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee` on the same Intel(R) N150 host. The browser used the default PHP 8.3.32 selection. [Tagged atoms.9 installer](https://github.com/AtomsPHP/atoms/tree/benchmark/mancala-atoms.9) · [#228 control](https://github.com/AtomsPHP/atoms/commit/321a2906fd7d250edd20fea26a1d14fd7ea77d74) · [Mancala source](https://github.com/AtomsPHP/laravel-mancala-demo/commit/baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee)
@@ -10,7 +16,7 @@ In the PHP 8.4 direct test, atoms.9 increased median cold HTTP latency by 1.2% a
 
 The samples use the atoms.9 tarballs qualified after the PDO teardown fix. The installer pins their SHA-256 and npm integrity values for each PHP minor. [CI for the identical installer tree](https://github.com/AtomsPHP/atoms/actions/runs/46364060859) · [Qualified tarballs](https://github.com/AtomsPHP/atoms/actions/runs/46204033684)
 
-## PHP 8.3 browser and invocation timings
+### PHP 8.3 browser and invocation timings
 
 | 20 samples per runtime (ms) | #228 median | Candidate median | Change | #228 p95 | Candidate p95 | Change |
 |---|---:|---:|---:|---:|---:|---:|
@@ -24,7 +30,7 @@ The same 20 rooms and player sessions crossed runtimes. The median paired differ
 
 The first control block finished 37 minutes before candidate sampling began while the revision 9 packages were being qualified. The raw data records the order, timestamps and host load for each block.
 
-## Direct requests to the same rooms
+### Direct requests to the same rooms
 
 For each minor and runtime, the harness warmed all 20 rooms, idled them for 30 seconds, then timed an authenticated HTTP `snapshot` and an immediate second `snapshot`. The Worker’s `php_boot_ms` spans activation through the first parked turn. The memory column is the largest observed Wasm linear memory after either turn. Browser and HTTP measurements use the client clock.
 
@@ -34,7 +40,7 @@ For each minor and runtime, the harness warmed all 20 rooms, idled them for 30 s
 | 8.4 | 275.0 → 236.0 (-14.2%) | 311.0 → 257.0 (-17.4%) | 356.1 → 360.4 (+1.2%) | 393.7 → 385.2 (-2.2%) | 12.4 → 13.4 (+7.5%) | 15.9 → 17.4 (+9.3%) | 64 → 45.625 |
 | 8.5 | 281.0 → 260.0 (-7.5%) | 314.0 → 298.0 (-5.1%) | 372.6 → 368.2 (-1.2%) | 394.9 → 415.0 (+5.1%) | 12.4 → 13.9 (+11.7%) | 26.6 → 17.5 (-34.2%) | 64 → 49.25 |
 
-## Package, installation and deployment sizes
+### Package, installation and deployment sizes
 
 | PHP, #228 → candidate | Wasm (B) | JavaScript (B) | npm packed (B) | npm unpacked (B) | Wrangler total (KiB) | Wrangler gzip (KiB) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -55,7 +61,9 @@ The largest candidate upload was 38.69 MiB uncompressed. Wrangler reported a pea
 
 To repeat the upload measurements, set the demo’s `atoms.json` PHP series and run `atoms build --out BUILD`. Pass its archive and manifest to `atoms deploy --env staging --bundle ARCHIVE --manifest BUILD/manifest.json --dry-run --outdir OUTPUT`. Record Wrangler’s `Total Upload` and gzip figures and compare the emitted Wasm digest with the selected release pin.
 
-## Reproduction
+### Reproduction
+
+If the atoms.9 CI archives have expired, check out the benchmark tag and follow its two-builder recipe for each PHP minor. Compare the resulting package with the tagged release pin before seeding the installer. [Tagged build and pack instructions](https://github.com/AtomsPHP/atoms/blob/benchmark/mancala-atoms.9/cloudflare/php-wasm-build/README.md#build-and-pack)
 
 The Mancala application and its PHP and frontend dependency locks came from the commit above. The two runs used PHP 8.5.4, Node 26.7.0, npm 11.19.0, Wrangler 4.165.0, workerd 1.20261118.1, Playwright 1.65.1 and Google Chrome for Testing 151.0.7922.34. The browser viewport was 1280 × 720 with reduced motion. This measurement covers a local Linux host. Deployed regional timings remain unmeasured.
 

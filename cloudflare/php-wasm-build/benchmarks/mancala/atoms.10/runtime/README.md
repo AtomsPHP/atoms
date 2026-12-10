@@ -39,4 +39,6 @@ python3 cloudflare/php-wasm-build/benchmarks/mancala/atoms.10/runtime/run.py \
   --control /tmp/atoms9 --candidate /tmp/atoms10 --output /tmp/atoms-runtime-samples.json
 ```
 
-For later replays with locally archived packages, use directories of the form `interpreter-8.3/<npm tarball>` for each minor. The runner verifies them against the same release pins.
+If the hosted artifacts have expired, build and pack each minor from its tagged source. [atoms.9 build instructions](https://github.com/AtomsPHP/atoms/blob/benchmark/mancala-atoms.9/cloudflare/php-wasm-build/README.md#build-and-pack) · [atoms.10 build instructions](https://github.com/AtomsPHP/atoms/blob/benchmark/mancala-atoms.10/cloudflare/php-wasm-build/README.md#build-and-pack)
+
+For rebuilt or locally archived packages, use directories of the form `interpreter-8.3/<npm tarball>` for each minor. The runner verifies them against the same release pins.
