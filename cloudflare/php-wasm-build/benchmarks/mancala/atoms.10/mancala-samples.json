@@ -1,0 +1,2502 @@
+{
+  "date": "2026-12-10",
+  "host": {
+    "os": "Linux 7.0.0-30-generic",
+    "architecture": "aarch64",
+    "vcpus": 8,
+    "memTotalKiB": 12210672,
+    "php": "8.5.4",
+    "node": "24.23.0",
+    "npm": "11.21.3",
+    "wrangler": "4.165.0",
+    "workerd": "1.20261118.1",
+    "playwright": "1.65.2",
+    "browser": "Google Chrome for Testing 159.0.8154.6",
+    "viewport": [
+      1280,
+      720
+    ],
+    "reducedMotion": true
+  },
+  "demo": {
+    "sourceCommit": "baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee",
+    "bundleArchiveSha256": "388ca605c051e8741a9f44b8f7187981f53b6927a440ae9a4bdb82c189f370de",
+    "bundleContentHash": "19c6d8fade501cdfd01ecff558e0c839fdf7e9ad90c9329b4e5b4489a26ebce9"
+  },
+  "packages": {
+    "atoms.9": {
+      "sourceCommit": "be23c76277aa5fddc4a11fcbaa3dba0b30e127c4",
+      "scaffold": "atomsphp-runtime-cloudflare-0.11.0.tgz",
+      "scaffoldSha256": "1ee1dfb512da5367a19113ec42ab916adf640a742ba4566312612d6db4b0af2e",
+      "interpreters": {
+        "8.3": {
+          "package": "@atomsphp/php-wasm-8-3",
+          "version": "8.3.32-atoms.9",
+          "wasm": {
+            "path": "php_8_3.wasm",
+            "bytes": 28184522,
+            "sha256": "59c141629182fd90d8ef4b7b7673c3ca2d93cc81b44d521c536521a8933d3622"
+          },
+          "glue": {
+            "path": "php_8_3.js",
+            "bytes": 234013,
+            "sha256": "df092c676b5f19c8a18f0d21e37ad3645c71be86c41c0b29f1423c1b4d7f5167"
+          },
+          "sha256": "e8a3582dcfe52d9aa190241638b559c88f03e37b748494d3c771d2f4b7524b2a",
+          "integrity": "sha512-kiG5OCi3/xq/EYzR8vNuIFBCn1U7tcNJ08sPzd9wIlaYH2Cp9MRxkZz5JmTvu466ohzEjaD4AqZcVIUabHH19Q==",
+          "packedBytes": 182124062,
+          "unpackedBytes": 201509722,
+          "dryRun": {
+            "totalKiB": 36146.9,
+            "gzipKiB": 10316.17,
+            "wasmSha256": "59c141629182fd90d8ef4b7b7673c3ca2d93cc81b44d521c536521a8933d3622"
+          }
+        },
+        "8.4": {
+          "package": "@atomsphp/php-wasm-8-4",
+          "version": "8.4.28-atoms.9",
+          "wasm": {
+            "path": "php_8_4.wasm",
+            "bytes": 30457999,
+            "sha256": "074fe8a0bd552f71ded1c7405caaa897569a87697041a6badb05e864ec6be996"
+          },
+          "glue": {
+            "path": "php_8_4.js",
+            "bytes": 235056,
+            "sha256": "9e984af8208b21e688f8f936366a60afe0559c9e67fd7d9752cd39c8b156f55f"
+          },
+          "sha256": "36071f34c2af1b60751d66675dfadcfb4bf9f9769d9d05a96a2a52f5430cce37",
+          "integrity": "sha512-tHMjS8LILpNIpA0KU/ub5JhCx3GRsKR6uGnO/VeVy7j8cFBoC1R+CXzL9uQkjrJg4BLTdqXzEX6iMYNbND9A1w==",
+          "packedBytes": 185769683,
+          "unpackedBytes": 206676463,
+          "dryRun": {
+            "totalKiB": 38368.35,
+            "gzipKiB": 11066.45,
+            "wasmSha256": "074fe8a0bd552f71ded1c7405caaa897569a87697041a6badb05e864ec6be996"
+          }
+        },
+        "8.5": {
+          "package": "@atomsphp/php-wasm-8-5",
+          "version": "8.5.13-atoms.9",
+          "wasm": {
+            "path": "php_8_5.wasm",
+            "bytes": 31741760,
+            "sha256": "518bd54df4ec7f0b559824bd7c20ee0f48558624539f7af2f57e81200bea6f3d"
+          },
+          "glue": {
+            "path": "php_8_5.js",
+            "bytes": 234426,
+            "sha256": "161bc12a00cb0584a5d4f4c0d64a2fc0200f71baf2f4336fbac8e954835a039c"
+          },
+          "sha256": "34904e178e8a25ca51ab58df1cd12d47ab10a37de6e3667fa4aaa364b6772fd7",
+          "integrity": "sha512-VY1gvUWta6i/RfR1H8CVxH19Wn1l0CjhoTGYto7nvsmrOgbrrUSl0iadnu3rggdsoMgDrf3C+26zKWu+Za6qMg==",
+          "packedBytes": 187093307,
+          "unpackedBytes": 209044233,
+          "dryRun": {
+            "totalKiB": 39621.29,
+            "gzipKiB": 11308.41,
+            "wasmSha256": "518bd54df4ec7f0b559824bd7c20ee0f48558624539f7af2f57e81200bea6f3d"
+          }
+        }
+      }
+    },
+    "atoms.10": {
+      "sourceCommit": "e393174fe99a6910bfdb004bc1b5061ecf2472c3",
+      "scaffold": "atomsphp-runtime-cloudflare-0.12.1.tgz",
+      "scaffoldSha256": "8f246a484caba95ab20b3b419dcd476916f57e7fd15f476c141702c1de991552",
+      "interpreters": {
+        "8.3": {
+          "package": "@atomsphp/php-wasm-8-3",
+          "version": "8.3.32-atoms.10",
+          "wasm": {
+            "path": "php_8_3.wasm",
+            "bytes": 28183961,
+            "sha256": "4c160f390d84b43fb4259736560754d8aac6f2868959a0d62b2ce15d5ea81735"
+          },
+          "glue": {
+            "path": "php_8_3.js",
+            "bytes": 234013,
+            "sha256": "df092c676b5f19c8a18f0d21e37ad3645c71be86c41c0b29f1423c1b4d7f5167"
+          },
+          "sha256": "27f74b99f755fdeac1d4909183708515b2f6e7a745c89e74ff45aeb0d60c9441",
+          "integrity": "sha512-PnnfTb2IyGvAp/mzly2hEQCeZE0n22Sy5vC7MnU2Ec6W6G6sEX9MEAimYFgxMxHaWTst1wA8yFDDiFs0CcnMGQ==",
+          "packedBytes": 182123875,
+          "unpackedBytes": 201509261,
+          "dryRun": {
+            "totalKiB": 36159.72,
+            "gzipKiB": 10321.4,
+            "wasmSha256": "4c160f390d84b43fb4259736560754d8aac6f2868959a0d62b2ce15d5ea81735"
+          }
+        },
+        "8.4": {
+          "package": "@atomsphp/php-wasm-8-4",
+          "version": "8.4.28-atoms.10",
+          "wasm": {
+            "path": "php_8_4.wasm",
+            "bytes": 30457436,
+            "sha256": "1134c53f01472be420adc19960be286e169c2e4c994b6203dc35470164a35ead"
+          },
+          "glue": {
+            "path": "php_8_4.js",
+            "bytes": 235056,
+            "sha256": "9e984af8208b21e688f8f936366a60afe0559c9e67fd7d9752cd39c8b156f55f"
+          },
+          "sha256": "785bf448ad57a360e268602d5f8ac753cffb2854479d5e22bf3e2b3ae8e295cc",
+          "integrity": "sha512-MuEH8HH00KxfuHWDnPbNgig91MmnG9C7PCYiO4rrs6CdyzN/o8WNcakNEolWbaqGpNR3cPLoPvKsTSyzHnA16Q==",
+          "packedBytes": 185769564,
+          "unpackedBytes": 206676070,
+          "dryRun": {
+            "totalKiB": 38381.17,
+            "gzipKiB": 11067.96,
+            "wasmSha256": "1134c53f01472be420adc19960be286e169c2e4c994b6203dc35470164a35ead"
+          }
+        },
+        "8.5": {
+          "package": "@atomsphp/php-wasm-8-5",
+          "version": "8.5.13-atoms.10",
+          "wasm": {
+            "path": "php_8_5.wasm",
+            "bytes": 31741197,
+            "sha256": "d8df0dfd25fccddd2cdfc505ff7cd38279b0dcbed02df1c8a7fbfc3e7fd08cfe"
+          },
+          "glue": {
+            "path": "php_8_5.js",
+            "bytes": 234426,
+            "sha256": "161bc12a00cb0584a5d4f4c0d64a2fc0200f71baf2f4336fbac8e954835a039c"
+          },
+          "sha256": "fd67b51fa78fb88c25803bae324b79e6af2651f22f1343e5fffa6134dd910aec",
+          "integrity": "sha512-lHDry8Af8B2yTQ0v6r4TGJVJ5Kw1c4yk8vwUQ1VlaTLabTjpX7vnkqQLKC/8HAnNPOt1Vhpyeb6uJ6jYh+oWEw==",
+          "packedBytes": 187093417,
+          "unpackedBytes": 209043813,
+          "dryRun": {
+            "totalKiB": 39634.11,
+            "gzipKiB": 11310.9,
+            "wasmSha256": "d8df0dfd25fccddd2cdfc505ff7cd38279b0dcbed02df1c8a7fbfc3e7fd08cfe"
+          }
+        }
+      }
+    }
+  },
+  "blocks": [
+    {
+      "revision": "atoms.9",
+      "php": "8.3",
+      "mode": "direct",
+      "first": 0,
+      "started": "2026-12-10T15:04:48.935815+00:00",
+      "finished": "2026-12-10T15:05:22.634959+00:00",
+      "loadAtStart": [
+        1.703125,
+        1.02197265625,
+        0.7841796875
+      ],
+      "loadAtEnd": [
+        1.33984375,
+        1.00244140625,
+        0.78662109375
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "coldInvokeMs": 167.867,
+          "warmInvokeMs": 11.687,
+          "phpBootMs": 98,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "coldInvokeMs": 133.776,
+          "warmInvokeMs": 10.71,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "coldInvokeMs": 135.845,
+          "warmInvokeMs": 11.758,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "coldInvokeMs": 139.05,
+          "warmInvokeMs": 11.023,
+          "phpBootMs": 77,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "coldInvokeMs": 144.204,
+          "warmInvokeMs": 10.71,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "coldInvokeMs": 152.975,
+          "warmInvokeMs": 12.184,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "coldInvokeMs": 146.839,
+          "warmInvokeMs": 10.595,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "coldInvokeMs": 144.868,
+          "warmInvokeMs": 11.178,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "coldInvokeMs": 161.973,
+          "warmInvokeMs": 10.824,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "coldInvokeMs": 146.296,
+          "warmInvokeMs": 10.913,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 2,
+          "constructionsAfter": 3
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.3",
+      "mode": "cold",
+      "first": 0,
+      "started": "2026-12-10T15:05:22.635259+00:00",
+      "finished": "2026-12-10T15:05:57.660140+00:00",
+      "loadAtStart": [
+        1.33984375,
+        1.00244140625,
+        0.78662109375
+      ],
+      "loadAtEnd": [
+        1.25048828125,
+        1.01708984375,
+        0.7998046875
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "browserMs": 253,
+          "warmInvokeMs": 12.664,
+          "phpBootMs": 88,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "browserMs": 251,
+          "warmInvokeMs": 12.087,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "browserMs": 257,
+          "warmInvokeMs": 11.922,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "browserMs": 250,
+          "warmInvokeMs": 16.244,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "browserMs": 251,
+          "warmInvokeMs": 12.178,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "browserMs": 251,
+          "warmInvokeMs": 14.435,
+          "phpBootMs": 96,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "browserMs": 241,
+          "warmInvokeMs": 11.576,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "browserMs": 248,
+          "warmInvokeMs": 12.559,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "browserMs": 244,
+          "warmInvokeMs": 12.047,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "browserMs": 258,
+          "warmInvokeMs": 11.657,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.3",
+      "mode": "fresh",
+      "first": 0,
+      "started": "2026-12-10T15:07:23.167245+00:00",
+      "finished": "2026-12-10T15:07:40.453198+00:00",
+      "loadAtStart": [
+        0.474609375,
+        0.86474609375,
+        0.7666015625
+      ],
+      "loadAtEnd": [
+        0.83984375,
+        0.9228515625,
+        0.78857421875
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "bbcd9c107ada80659c3cee7655a2e6c3455db17af06f960383f20dfc2fa42e1c",
+          "createMs": 459,
+          "browserMs": 100,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 1,
+          "doId": "0fbe95ba53884eb44f4e7fb849e3a72365d99161b9e3dc4900d8798a77bde351",
+          "createMs": 452,
+          "browserMs": 93,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 2,
+          "doId": "6ab9b718b333986419288694c3fa789f6901f18bbb0cd9892687b52808e836ef",
+          "createMs": 532,
+          "browserMs": 88,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 3,
+          "doId": "a5a435c104d39b5673da4f0cf8bdddd481f0d303412c45231d06cd93c0806263",
+          "createMs": 548,
+          "browserMs": 108,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 4,
+          "doId": "11a64c417b5acca04c74f6f34fa1ab33964182764cd0330c531692a03227a6a8",
+          "createMs": 457,
+          "browserMs": 96,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 5,
+          "doId": "a3b5b633b41daede16791844d52e49e0da59643adf3c89217e54a06e9140679f",
+          "createMs": 395,
+          "browserMs": 96,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 6,
+          "doId": "2158faf207ad061dc4480f314aca08be668276dc50bf76ec793b31338210c4cd",
+          "createMs": 463,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 7,
+          "doId": "07bfab6da05f339145dd58ecba791796f5d4d6f59b7ef1ba0ba5a21431ad599f",
+          "createMs": 419,
+          "browserMs": 93,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 8,
+          "doId": "212f445991a0a6d9e12d937d646386c4e6acf729d249068bdfb50fa6c49335a3",
+          "createMs": 482,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 9,
+          "doId": "80e8b645bd24d2b416d8e57967aa492a20884019641827eebfd5570ea4b2ddf3",
+          "createMs": 474,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.4",
+      "mode": "direct",
+      "first": 0,
+      "started": "2026-12-10T15:07:41.718504+00:00",
+      "finished": "2026-12-10T15:08:15.737980+00:00",
+      "loadAtStart": [
+        0.83984375,
+        0.9228515625,
+        0.78857421875
+      ],
+      "loadAtEnd": [
+        0.8173828125,
+        0.91357421875,
+        0.79150390625
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "coldInvokeMs": 210.861,
+          "warmInvokeMs": 10.626,
+          "phpBootMs": 113,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "coldInvokeMs": 153.292,
+          "warmInvokeMs": 10.467,
+          "phpBootMs": 88,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "coldInvokeMs": 143.767,
+          "warmInvokeMs": 10.806,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "coldInvokeMs": 144.242,
+          "warmInvokeMs": 14.745,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "coldInvokeMs": 147.544,
+          "warmInvokeMs": 11.158,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "coldInvokeMs": 170.557,
+          "warmInvokeMs": 10.455,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "coldInvokeMs": 149.053,
+          "warmInvokeMs": 12.163,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "coldInvokeMs": 152.368,
+          "warmInvokeMs": 10.676,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "coldInvokeMs": 147.923,
+          "warmInvokeMs": 10.062,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "coldInvokeMs": 149.443,
+          "warmInvokeMs": 10.621,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.5",
+      "mode": "direct",
+      "first": 0,
+      "started": "2026-12-10T15:08:16.864693+00:00",
+      "finished": "2026-12-10T15:08:50.879298+00:00",
+      "loadAtStart": [
+        0.8173828125,
+        0.91357421875,
+        0.79150390625
+      ],
+      "loadAtEnd": [
+        1.07861328125,
+        0.98291015625,
+        0.81982421875
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "coldInvokeMs": 198.993,
+          "warmInvokeMs": 11.209,
+          "phpBootMs": 119,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "coldInvokeMs": 162.668,
+          "warmInvokeMs": 13.868,
+          "phpBootMs": 88,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "coldInvokeMs": 145.567,
+          "warmInvokeMs": 12.247,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "coldInvokeMs": 141.125,
+          "warmInvokeMs": 10.531,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "coldInvokeMs": 143.957,
+          "warmInvokeMs": 10.085,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "coldInvokeMs": 146.276,
+          "warmInvokeMs": 11.066,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "coldInvokeMs": 149.226,
+          "warmInvokeMs": 11.148,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "coldInvokeMs": 149.786,
+          "warmInvokeMs": 10.887,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "coldInvokeMs": 161.744,
+          "warmInvokeMs": 10.983,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "coldInvokeMs": 151.46,
+          "warmInvokeMs": 10.508,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.5",
+      "mode": "direct",
+      "first": 0,
+      "started": "2026-12-10T15:08:52.149293+00:00",
+      "finished": "2026-12-10T15:09:26.022995+00:00",
+      "loadAtStart": [
+        1.07861328125,
+        0.98291015625,
+        0.81982421875
+      ],
+      "loadAtEnd": [
+        1.005859375,
+        0.98291015625,
+        0.82470703125
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "coldInvokeMs": 220.8,
+          "warmInvokeMs": 10.25,
+          "phpBootMs": 131,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "coldInvokeMs": 146.795,
+          "warmInvokeMs": 11.373,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "coldInvokeMs": 159.036,
+          "warmInvokeMs": 10.655,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "coldInvokeMs": 165.352,
+          "warmInvokeMs": 10.922,
+          "phpBootMs": 98,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "coldInvokeMs": 148.009,
+          "warmInvokeMs": 10.891,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "coldInvokeMs": 148.553,
+          "warmInvokeMs": 11.131,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "coldInvokeMs": 150.731,
+          "warmInvokeMs": 11.366,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "coldInvokeMs": 150.728,
+          "warmInvokeMs": 10.763,
+          "phpBootMs": 89,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "coldInvokeMs": 146.934,
+          "warmInvokeMs": 10.351,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "coldInvokeMs": 154.901,
+          "warmInvokeMs": 10.147,
+          "phpBootMs": 88,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.4",
+      "mode": "direct",
+      "first": 0,
+      "started": "2026-12-10T15:09:27.110483+00:00",
+      "finished": "2026-12-10T15:10:00.956085+00:00",
+      "loadAtStart": [
+        1.005859375,
+        0.98291015625,
+        0.82470703125
+      ],
+      "loadAtEnd": [
+        0.7861328125,
+        0.93603515625,
+        0.8134765625
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "coldInvokeMs": 170.005,
+          "warmInvokeMs": 10.536,
+          "phpBootMs": 97,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "coldInvokeMs": 158.079,
+          "warmInvokeMs": 12.216,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "coldInvokeMs": 144.295,
+          "warmInvokeMs": 10.779,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "coldInvokeMs": 149.04,
+          "warmInvokeMs": 10.665,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "coldInvokeMs": 137.632,
+          "warmInvokeMs": 11.902,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "coldInvokeMs": 143.51,
+          "warmInvokeMs": 13.453,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "coldInvokeMs": 141.473,
+          "warmInvokeMs": 15.097,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "coldInvokeMs": 151.314,
+          "warmInvokeMs": 10.632,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "coldInvokeMs": 137.051,
+          "warmInvokeMs": 14.864,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "coldInvokeMs": 142.24,
+          "warmInvokeMs": 11.773,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.3",
+      "mode": "direct",
+      "first": 0,
+      "started": "2026-12-10T15:10:02.146930+00:00",
+      "finished": "2026-12-10T15:10:35.955828+00:00",
+      "loadAtStart": [
+        0.7861328125,
+        0.93603515625,
+        0.8134765625
+      ],
+      "loadAtEnd": [
+        0.8349609375,
+        0.9521484375,
+        0.82373046875
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "coldInvokeMs": 208.341,
+          "warmInvokeMs": 22.594,
+          "phpBootMs": 116,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "coldInvokeMs": 133.088,
+          "warmInvokeMs": 11.133,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "coldInvokeMs": 155.265,
+          "warmInvokeMs": 11.181,
+          "phpBootMs": 93,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "coldInvokeMs": 135.533,
+          "warmInvokeMs": 11.304,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "coldInvokeMs": 134.123,
+          "warmInvokeMs": 10.378,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "coldInvokeMs": 139.242,
+          "warmInvokeMs": 10.686,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "coldInvokeMs": 164.238,
+          "warmInvokeMs": 10.575,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "coldInvokeMs": 145.383,
+          "warmInvokeMs": 12.47,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "coldInvokeMs": 170.136,
+          "warmInvokeMs": 10.344,
+          "phpBootMs": 108,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "coldInvokeMs": 141.701,
+          "warmInvokeMs": 11.198,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.3",
+      "mode": "cold",
+      "first": 0,
+      "started": "2026-12-10T15:10:35.955886+00:00",
+      "finished": "2026-12-10T15:11:11.059424+00:00",
+      "loadAtStart": [
+        0.8349609375,
+        0.9521484375,
+        0.82373046875
+      ],
+      "loadAtEnd": [
+        1.130859375,
+        1.0185546875,
+        0.85009765625
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "2ab84eaf670bc75972946bda1b7fd9f90b8c30acdda329092a788982b677b504",
+          "browserMs": 260,
+          "warmInvokeMs": 17.024,
+          "phpBootMs": 91,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 1,
+          "doId": "98419ad64cb40fbd4139ae23f3d604277b089a64ebb97ce3aeed23da7eb4a179",
+          "browserMs": 245,
+          "warmInvokeMs": 12.723,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 2,
+          "doId": "baffc5bea810765af8f2556b82702a8dd5c77806d86d5bb2ff2dfc67b20e5534",
+          "browserMs": 255,
+          "warmInvokeMs": 11.604,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 3,
+          "doId": "1957cf5c75e9460e9c755a8cf6a0b7468fae32a8761713cb100b109a611359d0",
+          "browserMs": 250,
+          "warmInvokeMs": 10.961,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 4,
+          "doId": "1255cace67f32dae951c96f245f6ba818140c8ace10b4c4a0d9af431ef671496",
+          "browserMs": 239,
+          "warmInvokeMs": 10.487,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 5,
+          "doId": "80f2a9147b6db7f7f311b91e432f939045c14fd85ecff83c990cb3942bc94296",
+          "browserMs": 255,
+          "warmInvokeMs": 11.379,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 6,
+          "doId": "7c9bad906fcbf4d3a7f826df776600ed20f88e30a1b0f9ed178776dabe0d9d57",
+          "browserMs": 234,
+          "warmInvokeMs": 10.532,
+          "phpBootMs": 86,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 7,
+          "doId": "7b59a1ca5f6b94187ebede79eefc624642e1550ab7b0ab103b8b68886d16d2a6",
+          "browserMs": 236,
+          "warmInvokeMs": 11.567,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 8,
+          "doId": "9cac6713714a340c14483d5072334b3bd7c57176c21340756b85b0e2063f65c8",
+          "browserMs": 252,
+          "warmInvokeMs": 10.389,
+          "phpBootMs": 88,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 9,
+          "doId": "71b4f7f0183391b86ffe66a40709740a6f487a18602b70de785d68ae841e9cbb",
+          "browserMs": 240,
+          "warmInvokeMs": 11.485,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.3",
+      "mode": "fresh",
+      "first": 0,
+      "started": "2026-12-10T15:11:11.059728+00:00",
+      "finished": "2026-12-10T15:11:25.985066+00:00",
+      "loadAtStart": [
+        1.130859375,
+        1.0185546875,
+        0.85009765625
+      ],
+      "loadAtEnd": [
+        1.55712890625,
+        1.11669921875,
+        0.88525390625
+      ],
+      "samples": [
+        {
+          "sample": 0,
+          "doId": "e875500e0de13b5bd3965f999b93d80e72fab9741e5be158e863c17d27b15fc3",
+          "createMs": 450,
+          "browserMs": 89,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 1,
+          "doId": "b9fb1369a00f1339b7a5cd38dfa9e1ead7445fe83f99bf1ce582af8bc4d5510b",
+          "createMs": 413,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 2,
+          "doId": "d3c5c54a68c4148a73040c7d73812eb9ba1c97a9e6d9d9d62f19975183672055",
+          "createMs": 468,
+          "browserMs": 93,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 3,
+          "doId": "ee2be89b4e1b35784d4f9125eac5a3dd430045f81b41501f439b65a29dc326e7",
+          "createMs": 441,
+          "browserMs": 97,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 4,
+          "doId": "847cca997d67aecd28f2aea230f0f9e64b3cf6f105387596f5d5bd2a47f2f3bd",
+          "createMs": 485,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 5,
+          "doId": "f588b3a20de2e3f6727ceaf909d2f820f413d2e10501edb4db85fd2dd969b00d",
+          "createMs": 442,
+          "browserMs": 96,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 6,
+          "doId": "8404d11f257dc6b4446a8c05ba8c8befca55b4e14d0d032db4aba0f47e8cde68",
+          "createMs": 410,
+          "browserMs": 94,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 7,
+          "doId": "388f2f089030a9a2b685b52afbf9644a400147093feec49e0e51fdae435e57fd",
+          "createMs": 406,
+          "browserMs": 142,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 8,
+          "doId": "4b96d923f596f7e56cc0b5701272747e2913e32b93e47ca2c1779601da033778",
+          "createMs": 427,
+          "browserMs": 89,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 9,
+          "doId": "61b11f2a8d1b0f00997cd6d00bb65ac54c86226e0dfd567361a73d29e7ee2953",
+          "createMs": 441,
+          "browserMs": 94,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.3",
+      "mode": "direct",
+      "first": 10,
+      "started": "2026-12-10T15:11:27.309313+00:00",
+      "finished": "2026-12-10T15:12:01.092281+00:00",
+      "loadAtStart": [
+        1.55712890625,
+        1.11669921875,
+        0.88525390625
+      ],
+      "loadAtEnd": [
+        1.7041015625,
+        1.22412109375,
+        0.93115234375
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "coldInvokeMs": 197.962,
+          "warmInvokeMs": 10.281,
+          "phpBootMs": 124,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "coldInvokeMs": 133.282,
+          "warmInvokeMs": 10.981,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "coldInvokeMs": 141.981,
+          "warmInvokeMs": 10.854,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "coldInvokeMs": 135.935,
+          "warmInvokeMs": 11.899,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 3,
+          "constructionsAfter": 4
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "coldInvokeMs": 135.452,
+          "warmInvokeMs": 11.11,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "coldInvokeMs": 136.827,
+          "warmInvokeMs": 10.967,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "coldInvokeMs": 141.627,
+          "warmInvokeMs": 11.483,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "coldInvokeMs": 135.922,
+          "warmInvokeMs": 10.228,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "coldInvokeMs": 144.869,
+          "warmInvokeMs": 10.677,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "coldInvokeMs": 140.372,
+          "warmInvokeMs": 11.114,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.3",
+      "mode": "cold",
+      "first": 10,
+      "started": "2026-12-10T15:12:01.092356+00:00",
+      "finished": "2026-12-10T15:12:36.190538+00:00",
+      "loadAtStart": [
+        1.7041015625,
+        1.22412109375,
+        0.93115234375
+      ],
+      "loadAtEnd": [
+        1.6455078125,
+        1.236328125,
+        0.943359375
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "browserMs": 258,
+          "warmInvokeMs": 12.598,
+          "phpBootMs": 90,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "browserMs": 232,
+          "warmInvokeMs": 10.631,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "browserMs": 234,
+          "warmInvokeMs": 12.565,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "browserMs": 251,
+          "warmInvokeMs": 25.293,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 4,
+          "constructionsAfter": 5
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "browserMs": 241,
+          "warmInvokeMs": 10.823,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "browserMs": 249,
+          "warmInvokeMs": 11.446,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "browserMs": 251,
+          "warmInvokeMs": 11.272,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "browserMs": 244,
+          "warmInvokeMs": 12.197,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "browserMs": 246,
+          "warmInvokeMs": 11.78,
+          "phpBootMs": 91,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "browserMs": 249,
+          "warmInvokeMs": 11.588,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 5,
+          "constructionsAfter": 6
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.3",
+      "mode": "fresh",
+      "first": 10,
+      "started": "2026-12-10T15:12:36.190685+00:00",
+      "finished": "2026-12-10T15:12:52.721117+00:00",
+      "loadAtStart": [
+        1.6455078125,
+        1.236328125,
+        0.943359375
+      ],
+      "loadAtEnd": [
+        2.2646484375,
+        1.38916015625,
+        0.998046875
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "7a0e8b2011ba3188579932c4694bc6c57c7467db43649888983112b28dedfeda",
+          "createMs": 484,
+          "browserMs": 88,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 11,
+          "doId": "7de176d7bee35da268aeff39ac76e3c866c088fe1896458ef7a059122264417d",
+          "createMs": 454,
+          "browserMs": 94,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 12,
+          "doId": "a67396160de49f620ac9fb436e538a68f53fb4aac811f98b7686f2de6ea2d6eb",
+          "createMs": 429,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 13,
+          "doId": "cf24475226da5ce3f16afabf4010caea8db8215981adbdcfc13a5fe2ac49c155",
+          "createMs": 423,
+          "browserMs": 96,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 14,
+          "doId": "95ffa6e9ecfa75e89172ac3ca6f1f62f531c821d8c96ef2d5036fd6ede72205a",
+          "createMs": 434,
+          "browserMs": 93,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 15,
+          "doId": "22d95606df0ccdf386c04ad29ba42f8f2bfe966217e2e120a883c1d14fe8e563",
+          "createMs": 427,
+          "browserMs": 101,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 16,
+          "doId": "2a2b05322407cf72c3c4886fd5cf0bb6e13c20303494c75f83484412a69e5ee7",
+          "createMs": 440,
+          "browserMs": 90,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 17,
+          "doId": "db9eb916517dabf65c1c99d2f5dff902e7ca75d56a57e0cde25de9d3919db8bc",
+          "createMs": 565,
+          "browserMs": 140,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 18,
+          "doId": "2d296112c9935368d6b7a4a463c35e7502c65ba36eb47252fa9014f4d0aff166",
+          "createMs": 443,
+          "browserMs": 94,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 19,
+          "doId": "9031c17ffa14c6e407cb7275041231bec4069dec1f4bde42561259aa43a68c4c",
+          "createMs": 444,
+          "browserMs": 94,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.4",
+      "mode": "direct",
+      "first": 10,
+      "started": "2026-12-10T15:12:54.037546+00:00",
+      "finished": "2026-12-10T15:13:27.876387+00:00",
+      "loadAtStart": [
+        2.1630859375,
+        1.38232421875,
+        0.99853515625
+      ],
+      "loadAtEnd": [
+        1.3623046875,
+        1.26416015625,
+        0.97216796875
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "coldInvokeMs": 187.373,
+          "warmInvokeMs": 11.179,
+          "phpBootMs": 102,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "coldInvokeMs": 137.663,
+          "warmInvokeMs": 11.06,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "coldInvokeMs": 147.142,
+          "warmInvokeMs": 11.888,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "coldInvokeMs": 138.483,
+          "warmInvokeMs": 10.903,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 6,
+          "constructionsAfter": 7
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "coldInvokeMs": 156.223,
+          "warmInvokeMs": 10.902,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "coldInvokeMs": 137.964,
+          "warmInvokeMs": 11.577,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "coldInvokeMs": 136.849,
+          "warmInvokeMs": 11.925,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "coldInvokeMs": 142.071,
+          "warmInvokeMs": 11.444,
+          "phpBootMs": 86,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "coldInvokeMs": 136.738,
+          "warmInvokeMs": 11.258,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "coldInvokeMs": 143.71,
+          "warmInvokeMs": 16.1,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 7,
+          "constructionsAfter": 8
+        }
+      ]
+    },
+    {
+      "revision": "atoms.10",
+      "php": "8.5",
+      "mode": "direct",
+      "first": 10,
+      "started": "2026-12-10T15:13:29.122341+00:00",
+      "finished": "2026-12-10T15:14:02.968988+00:00",
+      "loadAtStart": [
+        1.3330078125,
+        1.259765625,
+        0.97265625
+      ],
+      "loadAtEnd": [
+        0.93115234375,
+        1.16943359375,
+        0.9521484375
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "coldInvokeMs": 208.141,
+          "warmInvokeMs": 10.722,
+          "phpBootMs": 130,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "coldInvokeMs": 136.386,
+          "warmInvokeMs": 10.597,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "coldInvokeMs": 139.482,
+          "warmInvokeMs": 10.642,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "coldInvokeMs": 145.26,
+          "warmInvokeMs": 11.279,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 8,
+          "constructionsAfter": 9
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "coldInvokeMs": 137.273,
+          "warmInvokeMs": 10.621,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "coldInvokeMs": 150.555,
+          "warmInvokeMs": 14.349,
+          "phpBootMs": 86,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "coldInvokeMs": 153.004,
+          "warmInvokeMs": 10.472,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "coldInvokeMs": 136.244,
+          "warmInvokeMs": 10.35,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "coldInvokeMs": 161.481,
+          "warmInvokeMs": 11.164,
+          "phpBootMs": 86,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "coldInvokeMs": 150.728,
+          "warmInvokeMs": 10.79,
+          "phpBootMs": 90,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 9,
+          "constructionsAfter": 10
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.5",
+      "mode": "direct",
+      "first": 10,
+      "started": "2026-12-10T15:14:04.199583+00:00",
+      "finished": "2026-12-10T15:14:38.056033+00:00",
+      "loadAtStart": [
+        0.93701171875,
+        1.16650390625,
+        0.95263671875
+      ],
+      "loadAtEnd": [
+        0.61962890625,
+        1.0693359375,
+        0.92626953125
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "coldInvokeMs": 169.114,
+          "warmInvokeMs": 11.765,
+          "phpBootMs": 106,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "coldInvokeMs": 152.785,
+          "warmInvokeMs": 14.768,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "coldInvokeMs": 153.311,
+          "warmInvokeMs": 11.084,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "coldInvokeMs": 147.729,
+          "warmInvokeMs": 10.781,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 10,
+          "constructionsAfter": 11
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "coldInvokeMs": 152.223,
+          "warmInvokeMs": 20.341,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "coldInvokeMs": 151.42,
+          "warmInvokeMs": 12.15,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "coldInvokeMs": 142.14,
+          "warmInvokeMs": 11.135,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "coldInvokeMs": 149.634,
+          "warmInvokeMs": 10.493,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "coldInvokeMs": 153.146,
+          "warmInvokeMs": 10.409,
+          "phpBootMs": 86,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "coldInvokeMs": 153.876,
+          "warmInvokeMs": 10.63,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 51642368,
+          "constructionsBefore": 11,
+          "constructionsAfter": 12
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.4",
+      "mode": "direct",
+      "first": 10,
+      "started": "2026-12-10T15:14:39.193085+00:00",
+      "finished": "2026-12-10T15:15:13.095911+00:00",
+      "loadAtStart": [
+        0.56982421875,
+        1.05126953125,
+        0.9208984375
+      ],
+      "loadAtEnd": [
+        0.4248046875,
+        0.966796875,
+        0.89599609375
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "coldInvokeMs": 208.14,
+          "warmInvokeMs": 10.405,
+          "phpBootMs": 131,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "coldInvokeMs": 141.538,
+          "warmInvokeMs": 10.591,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "coldInvokeMs": 169.431,
+          "warmInvokeMs": 11.427,
+          "phpBootMs": 84,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "coldInvokeMs": 143.244,
+          "warmInvokeMs": 10.561,
+          "phpBootMs": 89,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 12,
+          "constructionsAfter": 13
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "coldInvokeMs": 138.097,
+          "warmInvokeMs": 10.625,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "coldInvokeMs": 141.323,
+          "warmInvokeMs": 11.27,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "coldInvokeMs": 140.035,
+          "warmInvokeMs": 22.654,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "coldInvokeMs": 150.291,
+          "warmInvokeMs": 10.904,
+          "phpBootMs": 91,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "coldInvokeMs": 139.583,
+          "warmInvokeMs": 11.064,
+          "phpBootMs": 83,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "coldInvokeMs": 142.164,
+          "warmInvokeMs": 10.846,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 47841280,
+          "constructionsBefore": 13,
+          "constructionsAfter": 14
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.3",
+      "mode": "direct",
+      "first": 10,
+      "started": "2026-12-10T15:15:14.117913+00:00",
+      "finished": "2026-12-10T15:15:47.945653+00:00",
+      "loadAtStart": [
+        0.47119140625,
+        0.9677734375,
+        0.89697265625
+      ],
+      "loadAtEnd": [
+        0.341796875,
+        0.89013671875,
+        0.87353515625
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "coldInvokeMs": 209.057,
+          "warmInvokeMs": 13.984,
+          "phpBootMs": 123,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "coldInvokeMs": 144.305,
+          "warmInvokeMs": 11.152,
+          "phpBootMs": 80,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "coldInvokeMs": 139.666,
+          "warmInvokeMs": 10.845,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "coldInvokeMs": 143.584,
+          "warmInvokeMs": 10.959,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 14,
+          "constructionsAfter": 15
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "coldInvokeMs": 142.402,
+          "warmInvokeMs": 11.062,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "coldInvokeMs": 137.189,
+          "warmInvokeMs": 10.426,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "coldInvokeMs": 136.396,
+          "warmInvokeMs": 10.185,
+          "phpBootMs": 81,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 17,
+          "constructionsAfter": 18
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "coldInvokeMs": 147.945,
+          "warmInvokeMs": 11.165,
+          "phpBootMs": 91,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "coldInvokeMs": 169.498,
+          "warmInvokeMs": 10.321,
+          "phpBootMs": 82,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "coldInvokeMs": 154.617,
+          "warmInvokeMs": 11.816,
+          "phpBootMs": 88,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.3",
+      "mode": "cold",
+      "first": 10,
+      "started": "2026-12-10T15:15:47.945713+00:00",
+      "finished": "2026-12-10T15:16:23.192173+00:00",
+      "loadAtStart": [
+        0.341796875,
+        0.89013671875,
+        0.87353515625
+      ],
+      "loadAtEnd": [
+        0.49853515625,
+        0.8818359375,
+        0.873046875
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "686cb9c9e68347db994e909a7b159b20d612fdf35c2594fa7aafff04e39e3014",
+          "browserMs": 247,
+          "warmInvokeMs": 12.547,
+          "phpBootMs": 93,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 11,
+          "doId": "01dc50a70e8603614403df97c2c8d19f3d89976a0cfa91065090dd85d3005d31",
+          "browserMs": 250,
+          "warmInvokeMs": 17.967,
+          "phpBootMs": 78,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 17,
+          "constructionsAfter": 18
+        },
+        {
+          "sample": 12,
+          "doId": "39f3c29a315a300eb1ab05d508bebccc88ee4456670870b8993ad90c5eab6f7e",
+          "browserMs": 238,
+          "warmInvokeMs": 14.202,
+          "phpBootMs": 79,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 13,
+          "doId": "2f31d2bc8a188da6edb5e692548bad453cfd2fbb7e64db8f68528dc120732cfd",
+          "browserMs": 249,
+          "warmInvokeMs": 11.809,
+          "phpBootMs": 77,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 15,
+          "constructionsAfter": 16
+        },
+        {
+          "sample": 14,
+          "doId": "71b27ec76e6e163cd1551a4496aa3890005d26929a5fe8116084c4cf00c8b3c4",
+          "browserMs": 237,
+          "warmInvokeMs": 12.199,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 17,
+          "constructionsAfter": 18
+        },
+        {
+          "sample": 15,
+          "doId": "7df14dd499666838faf3339aba2544dd676bb099ddf1e42b4b048de2ccec8423",
+          "browserMs": 234,
+          "warmInvokeMs": 12.829,
+          "phpBootMs": 89,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 16,
+          "doId": "b30e61092786769f4aa0cbc0669250599b20a13ac51f6edac35c62ed353b9ced",
+          "browserMs": 250,
+          "warmInvokeMs": 12.696,
+          "phpBootMs": 85,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 18,
+          "constructionsAfter": 19
+        },
+        {
+          "sample": 17,
+          "doId": "9913d1914ccd03e964b40cd4a1e2d3799b75d5a48e749f9ba4ed727f899f7abd",
+          "browserMs": 241,
+          "warmInvokeMs": 11.865,
+          "phpBootMs": 87,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 17,
+          "constructionsAfter": 18
+        },
+        {
+          "sample": 18,
+          "doId": "b49e6d2014ad6ac892087a7b859357342fc42ed6638a6d675f2e671a21b18e78",
+          "browserMs": 250,
+          "warmInvokeMs": 11.777,
+          "phpBootMs": 89,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        },
+        {
+          "sample": 19,
+          "doId": "5a40cdce3963c95715d6d1a4d6589947da190361737289e33dbda4a6ed8f4190",
+          "browserMs": 252,
+          "warmInvokeMs": 11.583,
+          "phpBootMs": 86,
+          "guestMemoryBytes": 45219840,
+          "constructionsBefore": 16,
+          "constructionsAfter": 17
+        }
+      ]
+    },
+    {
+      "revision": "atoms.9",
+      "php": "8.3",
+      "mode": "fresh",
+      "first": 10,
+      "started": "2026-12-10T15:16:23.192463+00:00",
+      "finished": "2026-12-10T15:16:43.917878+00:00",
+      "loadAtStart": [
+        0.49853515625,
+        0.8818359375,
+        0.873046875
+      ],
+      "loadAtEnd": [
+        1.11376953125,
+        0.990234375,
+        0.91015625
+      ],
+      "samples": [
+        {
+          "sample": 10,
+          "doId": "9cf7c357b055cf30bfea0fbfdedc6e3765b0c94fe36c0f34da4ab0f5af12b206",
+          "createMs": 466,
+          "browserMs": 104,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 11,
+          "doId": "6795460ca2233f5c2c5f0b19906fc16be34a72137dee52b2b9ada4aef0248b51",
+          "createMs": 436,
+          "browserMs": 95,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 12,
+          "doId": "ad018139fdc4d924e168e854668d6eee9f102dfa633e3b6c998ec0da12a0135f",
+          "createMs": 525,
+          "browserMs": 102,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 13,
+          "doId": "d9b7b3a4638cd340e64c57511a7158969de66b7a11c64b2cbdd22258d0940e2e",
+          "createMs": 509,
+          "browserMs": 112,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 14,
+          "doId": "d82018f0aab4210b5807c4dc92479501db380fa1b8d59f0ed6a21224acf98aab",
+          "createMs": 506,
+          "browserMs": 85,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 15,
+          "doId": "88bfa3dd2b7915223dd269aa049d66704980d41730d4ea444813294107349154",
+          "createMs": 778,
+          "browserMs": 203,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 16,
+          "doId": "54dcb4df413da056abb1dafdd0ccfffae04dff92ede547d69d81b9c9a7e7eb18",
+          "createMs": 845,
+          "browserMs": 185,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 17,
+          "doId": "e18313ef0fa6ac4b9d34892471c77883e17c9e837a29d0eb4361648eb5133daa",
+          "createMs": 794,
+          "browserMs": 108,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 18,
+          "doId": "295e9c812e421aa8a245145aba2e53bab3b3c148e4e918d19f16a92248467540",
+          "createMs": 691,
+          "browserMs": 142,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        },
+        {
+          "sample": 19,
+          "doId": "d09f3034b769e01b9d31f5291bd3ff95f0c3d3ee0482874b87b3e383e9607b17",
+          "createMs": 555,
+          "browserMs": 157,
+          "constructionsBefore": 1,
+          "constructionsAfter": 1
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,8 @@ async function create(one, two) {
     const p = await one.newPage();
     const q = await two.newPage();
     await p.goto(base);
+    // Let the lobby finish writing the Laravel session before creating a seat.
+    await p.locator('.watch-section button:not([disabled])').waitFor();
     const start = performance.now();
     await p.locator('.primary-button').click();
     await p.waitForURL('**/games/*');
