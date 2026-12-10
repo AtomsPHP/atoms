@@ -94,6 +94,8 @@ async function withWorker(overrides, test) {
 		return frame.result;
 	}
 	try {
+		// Finish cold PHP activation in its own invocation before timing recorder I/O.
+		assert.equal(await invoke('writes', []), 0);
 		await test(invoke, base);
 	} finally {
 		await worker.stop();
@@ -219,8 +221,6 @@ try {
 	console.log('HTTP policy, byte limits, body timeout, serialization, durability and lifecycle passed');
 
 	await withWorker({ ATOMS_TURN_DEADLINE_MS: '450', ATOMS_HTTP_TIMEOUT_MS: '3000' }, async invoke => {
-		// Activate this PHP instance before measuring a turn that spends its budget on I/O.
-		assert.equal(await invoke('writes', []), 0);
 		for (const [steps, firstPath] of [[['stall', 'app'], '/stall'], [['slowApp', 'ok'], '/callback']]) {
 			const before = hits.length;
 			const start = performance.now();
