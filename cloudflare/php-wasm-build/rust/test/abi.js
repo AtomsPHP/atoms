@@ -1,13 +1,23 @@
 import init from './php.mjs';
 import wasm from './php.wasm';
 import script from './guest.php';
+import bridgeSource from './message.php';
+import loaderProbe from './loader-probe.php';
+import {bootPHP} from './loader.js';
 
 export class Probe {
   constructor(ctx) {
     this.storage = ctx.storage;
   }
 
-  async fetch() {
+  async fetch(request) {
+    if (new URL(request.url).pathname === '/loader') {
+      const php = await bootPHP(init, wasm, bridgeSource, {
+        onSync: message => message === 'partial' ? 'x'.repeat(64000) : 'sync',
+        onPark: (_message, wake) => queueMicrotask(() => wake('park')),
+      });
+      return Response.json(await php.run({code: loaderProbe}));
+    }
     this.storage.sql.exec('SELECT 1').one();
     const output = [];
     const errors = [];
@@ -46,7 +56,10 @@ export class Probe {
 
 export default {
   async test(_controller, env) {
-    const res = await env.PROBE.get(env.PROBE.idFromName('abi')).fetch('http://probe/abi');
+    const stub = env.PROBE.get(env.PROBE.idFromName('abi'));
+    const {exitCode} = await (await stub.fetch('http://probe/loader')).json();
+    if (exitCode !== 0) throw Error('PHP could not resume after a partial reply');
+    const res = await stub.fetch('http://probe/abi');
     const {ok, output, errors, hostCalls} = await res.json();
     if (!ok || errors.length || hostCalls !== 1 || output.at(-1) !== '8.3.32 wasm 9223372036854775807') {
       throw Error('PHP ABI probe failed');
