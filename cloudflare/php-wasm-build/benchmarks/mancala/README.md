@@ -1,12 +1,14 @@
-# Local PHP interpreter comparison
+# Local PHP interpreter benchmarks
 
-This run compares stack #228 at `321a2906` with the atoms.9 packages installed by PR #241 at `dd9d5d1` (Git tree `282d835f47ff96050184e4741c49d600e8fe8b2a`). Both ran the Mancala application at `baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee` on the same Intel(R) N150 host. The browser used the default PHP 8.3.32 selection. [#228 control](https://github.com/AtomsPHP/atoms/commit/321a2906fd7d250edd20fea26a1d14fd7ea77d74) · [Mancala source](https://github.com/AtomsPHP/laravel-mancala-demo/commit/baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee)
+## Comparison with #228 on atoms.9
+
+This run compares stack #228 at `321a2906` with the atoms.9 packages from the installer recorded in the raw samples, `be23c76`. The annotated tag `benchmark/mancala-atoms.9` preserves that commit. Both ran the Mancala application at `baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee` on the same Intel(R) N150 host. The browser used the default PHP 8.3.32 selection. [Tagged atoms.9 installer](https://github.com/AtomsPHP/atoms/tree/benchmark/mancala-atoms.9) · [#228 control](https://github.com/AtomsPHP/atoms/commit/321a2906fd7d250edd20fea26a1d14fd7ea77d74) · [Mancala source](https://github.com/AtomsPHP/laravel-mancala-demo/commit/baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee)
 
 On this host, the median PHP 8.3 browser return after eviction went from 932.0 to 929.0 ms (-0.3%). The p95 went from 952.0 to 949.0 ms. The three candidate interpreter tarballs totaled 554,987,052 bytes, an increase of 15,505,221 bytes (+2.9%).
 
 In the PHP 8.4 direct test, atoms.9 increased median cold HTTP latency by 1.2% and warm p95 by 9.3%. The earlier atoms.8 run measured increases of 15.1% and 135.2%, respectively. Each percentile describes 20 requests on one local host. Neither run measured Cloudflare latency. [Original atoms.8 comparison](atoms.8/README.md)
 
-The samples use the atoms.9 tarballs qualified after the PDO teardown fix. The subsequent atoms.10 build changed PDO fetches and PHP error reporting. Its latency has not been measured by this benchmark. The installer pins their SHA-256 and npm integrity values for each PHP minor. [Installer CI at dd9d5d1](https://github.com/AtomsPHP/atoms/actions/runs/46364060859) · [Qualified tarballs](https://github.com/AtomsPHP/atoms/actions/runs/46204033684)
+The samples use the atoms.9 tarballs qualified after the PDO teardown fix. The installer pins their SHA-256 and npm integrity values for each PHP minor. [CI for the identical installer tree](https://github.com/AtomsPHP/atoms/actions/runs/46364060859) · [Qualified tarballs](https://github.com/AtomsPHP/atoms/actions/runs/46204033684)
 
 ## PHP 8.3 browser and invocation timings
 

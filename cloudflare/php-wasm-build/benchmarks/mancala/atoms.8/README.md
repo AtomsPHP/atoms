@@ -2,7 +2,7 @@
 
 This run compares stack #228 at `321a2906` with the release packages from `c537da3ac75dd55c31eb911910ae7c37835111b4`. Both ran the Mancala application at `baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee` on the same Intel(R) N150 host. The browser used the default PHP 8.3.32 selection. [#228 control](https://github.com/AtomsPHP/atoms/commit/321a2906fd7d250edd20fea26a1d14fd7ea77d74) · [Mancala source](https://github.com/AtomsPHP/laravel-mancala-demo/commit/baadd7dc3ef0c6f7e32321cc5d00b5627bb63cee)
 
-The first main-based installer commit in #241 reproduced the measured #234 tree (`1a6eb1883775f43d6e2fa759e3e89cf45a516649`) and its three atoms.8 tarballs. The samples retain the commit and run that produced them. [Main-based installer at 40656c30](https://github.com/AtomsPHP/atoms/commit/40656c302b16fa4d34e0491944110af7938a4a07) · [Matching atoms.8 build](https://github.com/AtomsPHP/atoms/actions/runs/46173625472)
+The first main-based installer commit in #241 reproduced the measured #234 tree (`1a6eb1883775f43d6e2fa759e3e89cf45a516649`) and its three atoms.8 tarballs. The samples retain the commit and run that produced them. [Measured atoms.8 installer](https://github.com/AtomsPHP/atoms/commit/c537da3ac75dd55c31eb911910ae7c37835111b4) · [Matching atoms.8 build](https://github.com/AtomsPHP/atoms/actions/runs/46173625472)
 
 On this host, the median PHP 8.3 browser return after eviction went from 924.0 to 924.5 ms (+0.1%). The p95 went from 937.0 to 938.0 ms. The three candidate interpreter tarballs totaled 554,987,176 bytes, an increase of 15,505,345 bytes (+2.9%).
 
