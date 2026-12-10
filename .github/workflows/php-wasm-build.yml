@@ -11,10 +11,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
-    name: Build PHP ${{ matrix.php }} from upstream sources
+    name: Prepare PHP ${{ matrix.php }} interpreter
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
@@ -23,40 +24,36 @@ jobs:
     env:
       SERIES: ${{ matrix.php }}
       RECIPE: cloudflare/php-wasm-build
+      COMPARE_FROM: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - &recipe-digest
-        name: Hash the selected package inputs
+        name: Check the selected package inputs
         id: recipe
-        working-directory: cloudflare/php-wasm-build
-        run: |
-          python3 -B - <<'PYTHON' >> "$GITHUB_OUTPUT"
-          import hashlib, os, runpy
-          from pathlib import Path
-          recipe = runpy.run_path("source-bundle.py")
-          inputs = [*recipe["RECIPE_FILES"], *recipe["SOURCE_RELEASE_FILES"], "../LICENSE-MIT",
-                    f"targets/{os.environ['SERIES']}/candidate.json", "../../.github/workflows/php-wasm-build.yml"]
-          digest = hashlib.sha256()
-          for name in sorted(inputs):
-              digest.update(name.encode() + b"\0" + hashlib.sha256(Path(name).read_bytes()).digest())
-          print("digest=" + digest.hexdigest())
-          PYTHON
+        run: python3 -B "$RECIPE/ci-inputs.py" "$SERIES" >> "$GITHUB_OUTPUT"
       - name: Restore the previously reproduced package
         id: qualified
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: steps.recipe.outputs.changed == 'false'
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/packed
           key: &package-key qualified-${{ matrix.php }}-${{ steps.recipe.outputs.digest }}
+      - name: Fetch the previously qualified archive on a cold cache
+        id: reuse
+        if: steps.qualified.outputs.cache-hit != 'true' && steps.recipe.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$RECIPE/ci-fetch-package.sh" "$SERIES" "$RUNNER_TEMP/packed"
       - name: Install the host library required by bindgen
-        if: steps.qualified.outputs.cache-hit != 'true'
+        if: &compile steps.qualified.outputs.cache-hit != 'true' && steps.reuse.outcome == 'skipped'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends "$(jq -r .libclang.package "$RECIPE/rust/tools.lock.json")"
       - name: Fetch verified inputs, compile offline and archive the corresponding source
-        if: steps.qualified.outputs.cache-hit != 'true'
+        if: *compile
         run: |
           python3 -B "$RECIPE/build.py" fetch --php "$SERIES" "$RUNNER_TEMP/inputs"
           python3 -B "$RECIPE/build.py" build --php "$SERIES" "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/output"
@@ -65,13 +62,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: source-build-${{ matrix.php }}
-          path: ${{ steps.qualified.outputs.cache-hit == 'true' && format('{0}/packed', runner.temp) || format('{0}/output', runner.temp) }}
+          path: ${{ (steps.qualified.outputs.cache-hit == 'true' || steps.reuse.outcome == 'success') && format('{0}/packed', runner.temp) || format('{0}/output', runner.temp) }}
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
   reproduce:
-    name: Rebuild and qualify PHP ${{ matrix.php }} from its packed sources
+    name: Verify PHP ${{ matrix.php }} package
     needs: build
     runs-on: ubuntu-26.04
     strategy:
@@ -134,18 +131,21 @@ jobs:
         run: |
           pin="$RECIPE/targets/$SERIES/candidate.json"
           cmp "$pin" "$RUNNER_TEMP/packed/interpreter.json"
-          test "$(sha256sum "$RUNNER_TEMP/packed/"*.tgz | cut -d' ' -f1)" = "$(jq -r .sha256 "$pin")"
+          archive=("$RUNNER_TEMP/packed/"*.tgz)
+          test "${#archive[@]}" -eq 1
+          test "$(stat -c %s "$archive")" = "$(jq -r .packedBytes "$pin")"
+          test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$(jq -r .sha256 "$pin")"
+          test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$(jq -r .integrity "$pin")"
       - name: Boot the packed interpreter with artifact requests disabled
         run: |
           pkg="$RUNNER_TEMP/package"
           mkdir "$pkg"
           tar -xzf "$RUNNER_TEMP/packed/"*.tgz --strip-components=1 -C "$pkg"
+          python3 -B "$RECIPE/source-bundle.py" --php "$SERIES" verify "$pkg"
+          cp "$pkg/"{components.json,THIRD_PARTY_NOTICES.txt,build-metadata.json} "$RUNNER_TEMP/packed/"
           pin="$RUNNER_TEMP/packed/interpreter.json"
           node "$RECIPE/inspect.mjs" cloudflare/worker "$pkg/$(jq -r .glue.path "$pin")" \
             "$(jq -r '.version | split("-")[0]' "$pin")" > "$RUNNER_TEMP/packed/guest-capabilities.json"
-      - name: Save reproduced package metadata
-        if: steps.cached.outputs.hit != 'true'
-        run: cp "$RUNNER_TEMP/first/"{components.json,THIRD_PARTY_NOTICES.txt,build-metadata.json} "$RUNNER_TEMP/packed/"
       - *recipe-digest
       - name: Cache the verified package for CI
         if: steps.cached.outputs.hit != 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push')

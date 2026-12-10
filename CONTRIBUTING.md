@@ -84,11 +84,13 @@ script verifies each Wasm binary and its JavaScript glue, then stages them in
 the gitignored `cloudflare/worker/.php-wasm/`. Each Worker bundle imports the
 pair for its selected PHP version. See `cloudflare/README.md`.
 
-CI reuses a previously reproduced package when its recipe, archived sources,
-release pin and qualification workflow match. It verifies the cached tarball
-against the reviewed SHA-256 and boots it again. A pull request without a
-matching cache builds each missing interpreter on two independent runners.
-Manual qualification and release tags always run both builds.
+Worker tests use the pinned interpreter tarballs. On a cold cache, CI downloads
+the exact npm version or, before publication, the artifact from the recorded
+qualification run in this repository. It checks the archive's size, SHA-256 and
+npm integrity, verifies its corresponding source against the checkout, then
+boots the interpreter. A change to a build input, release pin or qualification
+workflow triggers two independent source builds. Manual qualification and
+release tags always run both builds.
 
 The conformance suite needs no Cloudflare account, no API token and no
 secret. It runs entirely against `wrangler dev` on localhost.

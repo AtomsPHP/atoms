@@ -96,9 +96,13 @@ To prepare a new interpreter revision, run the **PHP Wasm qualification**
 workflow on the proposed branch with `package_revision` set to the numeric
 suffix. For example, `9` packages each pinned PHP patch as `-atoms.9`.
 Download the three `pin-*` artifacts into the corresponding target
-directories as `candidate.json`, then run the Worker’s
-`node scripts/update-interpreters.mjs`. A pull request can reuse an independently reproduced archive after checking its
-digest against the reviewed pin. Tagged releases rebuild and compare both packages.
+directories as `candidate.json`, record the successful workflow run ID in
+`cloudflare/php-wasm-build/qualification-run.txt`, then run the Worker’s
+`node scripts/update-interpreters.mjs`. Unrelated PRs can use those artifacts
+until the exact versions are available on npm. If the unpublished artifacts
+expire, dispatch qualification on the pinned revision in this repository and
+update the run ID after it succeeds. Tagged releases rebuild and compare both
+packages before publication.
 
 The protected job publishes interpreter versions such as `8.3.32-atoms.5`
 with the npm dist-tag `runtime`. npm 11 requires an explicit tag for these

@@ -11,6 +11,9 @@ permissions:
 
 jobs:
   interpreters:
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/php-wasm-build.yml
 
   laravel-rust:
