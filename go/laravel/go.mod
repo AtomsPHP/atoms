@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/AtomsPHP/atoms/go v0.13.0
-	go.laravel.com v0.1.0
+	go.laravel.com v0.3.0
 )
 
 require (
@@ -12,6 +12,7 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect

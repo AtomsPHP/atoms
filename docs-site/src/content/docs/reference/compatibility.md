@@ -104,7 +104,7 @@ Illuminate Database 12 and 13, independently of your application's Laravel versi
 | Component | Version |
 |---|---|
 | `github.com/AtomsPHP/atoms/go`, `github.com/AtomsPHP/atoms/go/laravel` and the `atoms-go` CLI | `v0.13.0` |
-| Laravel for Go (`go.laravel.com`) | `v0.1.0` |
+| Laravel for Go (`go.laravel.com`) | `v0.3.0` |
 | Go and TinyGo | Go `1.27.0`, TinyGo `0.45.0` |
 | Worker guest profile | `tinygo-reactor-v1` |
 
