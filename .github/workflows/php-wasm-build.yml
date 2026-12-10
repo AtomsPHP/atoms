@@ -2,6 +2,9 @@ name: PHP Wasm qualification
 
 on:
   workflow_call:
+    inputs:
+      package_revision:
+        type: string
   workflow_dispatch:
     inputs:
       package_revision:

@@ -225,10 +225,8 @@ unsafe fn execute(stmt: *mut pdo_stmt_t) -> Result<i32> {
 }
 unsafe fn fetch(stmt: *mut pdo_stmt_t, orientation: php::pdo_fetch_orientation) -> Result<i32> {
     let s = data(stmt);
-    if (*s).statement.is_null()
-        || !check((*stmt).dbh, c"check")?
-        || kind(&raw const (*s).rows) != php::IS_ARRAY
-    {
+    // NativePdo::leave closes every tracked cursor before the guest parks.
+    if (*s).statement.is_null() || kind(&raw const (*s).rows) != php::IS_ARRAY {
         return Ok(0);
     }
     if orientation != php::PDO_FETCH_ORI_NEXT {
@@ -268,10 +266,7 @@ unsafe fn describe(stmt: *mut pdo_stmt_t, col: i32) -> Result<i32> {
 }
 unsafe fn column(stmt: *mut pdo_stmt_t, col: i32, output: *mut zval) -> Result<i32> {
     let s = data(stmt);
-    if (*s).next_row == 0
-        || !check((*stmt).dbh, c"check")?
-        || kind(&raw const (*s).rows) != php::IS_ARRAY
-    {
+    if (*s).next_row == 0 || kind(&raw const (*s).rows) != php::IS_ARRAY {
         return Ok(0);
     }
     let row = index(&raw const (*s).rows, u64::from((*s).next_row - 1));
