@@ -180,7 +180,7 @@ func (n *nonces) claim(ctx context.Context, nonce string, now int64) (bool, erro
 		}
 		return true, nil
 	case "redis":
-		conns := redis.From(ctx)
+		conns := redis.Manager(ctx)
 		if conns == nil || strings.TrimSpace(n.connection) == "" {
 			return false, invalidStore
 		}
