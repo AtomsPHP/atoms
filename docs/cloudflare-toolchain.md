@@ -528,6 +528,12 @@ cd atoms-worker && npm ci
 git add atoms-worker
 ```
 
+The initializer reads the PHP minor from the sibling `atoms.json` (default
+`8.3`). It includes that interpreter in the scaffold's npm manifest and lock.
+After changing minors, rerun the matching upgrade and `npm ci`. Passing
+`--php all` to init or upgrade installs every supported minor for saved
+bundle deployments. Upgrades preserve existing all-minor installations.
+
 The initializer refuses a non-empty directory, and the template carries its
 own `package-lock.json`; `npm ci` therefore installs the audited php-wasm and
 Wrangler pins rather than resolving current registry versions. This setup
@@ -563,8 +569,8 @@ release shipped and this one does not (so a renamed PHP file cannot linger
 and shadow its replacement in the guest autoloader); and writes the stamp
 last — so an interrupted upgrade leaves the old version in place and the CLI
 still refusing to deploy the half-moved tree. Every write comes from the
-template. The committed stamp is read for one thing, the previous release's
-file list, and removal is confined to a plain, non-symlinked file at a
+template. The stamp records the selected PHP minor for single-minor installs and the
+previous release's file list. Removal is confined to a plain, non-symlinked file at a
 canonical relative path under the directory; the stamp cannot reach outside
 it. Review the diff, commit.
 
@@ -1021,7 +1027,7 @@ supplies it.**
   invoking `wrangler deploy`.
 
 The module's first line records the selected loader's exact version, for
-example `// Atoms Worker PHP 8.4.23`. While holding the Worker-directory
+example `// Atoms Worker PHP 8.4.28`. While holding the Worker-directory
 lock, the CLI reads that line without evaluating the module. A saved bundle
 deploy reports the interpreter chosen by its manifest and calls out any
 difference from the current `atoms.json` selection. `atoms dev --no-build`

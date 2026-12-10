@@ -49,6 +49,7 @@ import { AtomsError } from './errors.js';
  * @property {number}   sqlMaxResultBytes     Byte cap for the rows of a single `sql.exec` in `rows` mode.
  * @property {number}   sqlMaxBindings        Binding cap for a single `sql.exec` (after integer inlining).
  * @property {number}   logMaxFieldBytes      Truncation cap for a single logged field.
+ * @property {number}   phpStderrMaxChars     Maximum PHP stderr retained for a bootstrap failure.
  * @property {string}   logLevel              Minimum level emitted by the `log` op.
  * @property {string}   configEnvPrefix       Env prefix that forms the `config.get` allowlist.
  * @property {string[]} configEnvKeys         Extra exact env names readable through `config.get`.
@@ -441,6 +442,7 @@ export function loadConfig(env) {
 		sqlMaxBindings: int(env, 'ATOMS_SQL_MAX_BINDINGS', 100),
 
 		logMaxFieldBytes: int(env, 'ATOMS_LOG_MAX_FIELD_BYTES', 4096),
+		phpStderrMaxChars: posInt(env, 'ATOMS_PHP_STDERR_MAX_CHARS', 2000),
 		logLevel: LOG_LEVELS.includes(level) ? level : 'info',
 
 		configEnvPrefix: str(env, 'ATOMS_CONFIG_ENV_PREFIX', 'ATOMS_CONFIG_'),

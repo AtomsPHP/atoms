@@ -20,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { phpRuntime } from './php-runtimes.mjs';
+import { configuredInterpreters, phpRuntime } from './php-runtimes.mjs';
 
 /**
  * Paths relative to `packages/core/src/` deliberately omitted from the
@@ -221,14 +221,17 @@ export function sortedFiles(files) {
  */
 export function writeBundleModule(generatorName, manifest, files, outputFile) {
     const runtime = phpRuntime(manifest.abi.php);
-    const loader = fileURLToPath(new URL(`../../.php-wasm/${runtime.glue}`, import.meta.url));
+    if (!configuredInterpreters().some(pin => pin.package === runtime.package)) {
+        throw new Error(`This scaffold needs PHP ${manifest.abi.php} for the bundle. Run atoms-runtime-cloudflare upgrade with --php ${manifest.abi.php}, then npm ci.`);
+    }
+    const loader = fileURLToPath(new URL(`../../.php-wasm/${runtime.glue.path}`, import.meta.url));
     const relative = path.relative(path.dirname(outputFile), loader).split(path.sep).map(encodeURIComponent).join('/');
     const specifier = relative.startsWith('../') ? relative : './' + relative;
     // The CLI reads this first line to identify an existing bundle without loading it.
     const hostPath = fileURLToPath(new URL('../../src/php-host.js', import.meta.url));
     const relativeHost = path.relative(path.dirname(outputFile), hostPath).split(path.sep).map(encodeURIComponent).join('/');
     const hostSpecifier = relativeHost.startsWith('../') ? relativeHost : './' + relativeHost;
-    const output = `// Atoms Worker PHP ${runtime.version}
+    const output = `// Atoms Worker PHP ${runtime.php}
 // Atoms types ${JSON.stringify(Object.keys(manifest.atoms).sort())}
 /**
  * Auto-generated bundle by ${generatorName}

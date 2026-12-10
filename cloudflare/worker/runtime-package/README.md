@@ -16,10 +16,16 @@ cd .. && git add atoms-worker
 
 `atoms init` prints this command with the version that matches your Atoms
 packages. `init` refuses a non-empty directory. `npm ci` fetches the exact
-php-wasm packages in the committed lockfile, verifies each binary and its
-JavaScript glue, and stages them in the gitignored `.php-wasm/` directory.
-Set the top-level `php` field in `atoms.json` to `"8.3"` (default), `"8.4"`
-or `"8.5"`. `atoms dev` and `atoms deploy` bundle the selected interpreter.
+PHP interpreter in the committed lockfile, verifies its binary and JavaScript
+glue, and stages them in the gitignored `.php-wasm/` directory. The installer
+reads `php` from the `atoms.json` next to the Worker directory. The default
+is `"8.3"`. To change versions, edit `atoms.json`, rerun the matching
+`upgrade` command below, and run `npm ci`.
+
+For a Worker directory outside the project, pass `--php 8.4` (or another
+supported minor) after the directory argument. To deploy saved bundles for
+several PHP versions from one install, pass `--php all`. Upgrading a scaffold
+that already installs all minors keeps them all unless you select one explicitly.
 
 `atoms-worker/` beside `atoms.json` is where the Atoms CLI and the deploy
 Action look. Keep it somewhere else if you must, and pass `--worker-dir` to
@@ -99,12 +105,19 @@ scaffolded before that file existed cannot be upgraded in place: scaffold a
 fresh `atoms-worker/` with `init`, carry your `wrangler.jsonc` changes across,
 and commit that.
 
+Before deploying an interpreter upgrade, record the current Worker version ID
+with `atoms status --env <environment>`. Retain its scaffold, lockfile, CLI
+version and application bundle. To restore the known-good code on the same
+Durable Object database, run `atoms rollback <version-id> --env <environment>`.
+Restore the matching project pins before deploying again. Changing the
+interpreter requires no database migration.
+
 ## Licensing
 
 Atoms-authored source in this package is MIT. The upstream component inventory
-is in [`THIRD_PARTY_NOTICES.md`][notices]. This package does not contain the
-php-wasm binary. The matching upstream source identity and retrieval recipe
-are recorded in [`corresponding-source/`][source].
+is in [`THIRD_PARTY_NOTICES.md`][notices]. Each pinned interpreter package
+contains its Wasm and JavaScript glue, corresponding source archive and
+component notices. [Corresponding source][source] describes these files.
 
 Atoms is developed in the [AtomsPHP/atoms monorepo][repository]. Please file
 issues and pull requests there rather than against generated package mirrors.

@@ -1,3 +1,5 @@
+import {loadConfig} from './config.js';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -18,15 +20,31 @@ export function precompiledModule(wasm) {
 
 // Each adapter owns one embed request, including its wakes and transfer.
 // A caller can discard the entire Wasm instance while the request is parked.
-export async function bootPHP(createModule, wasm, {onSync, onPark, print, printErr}) {
+export async function bootPHP(createModule, wasm, {onSync, onPark, print, printErr, stderrMaxChars = loadConfig({}).phpStderrMaxChars}) {
   let closed = false;
   let started = false;
+  let stderr = '';
+  let fatal = false;
   let transfer = null;
   let cancel;
   const module = await createModule({
     ...precompiledModule(wasm),
     print,
-    printErr,
+    printErr(line) {
+      // Keep recent stderr until PHP logs the fatal. Then keep its message and
+      // the start of its stack trace, even when the trace alone exceeds the cap.
+      if (/PHP (?:Fatal|Parse) error:/.test(line)) {
+        stderr = '';
+        fatal = true;
+      }
+      const separator = stderr ? '\n' : '';
+      if (fatal) {
+        stderr = (stderr + separator + line.slice(0, stderrMaxChars)).slice(0, stderrMaxChars);
+      } else {
+        stderr = (stderr + separator + line.slice(-stderrMaxChars)).slice(-stderrMaxChars);
+      }
+      printErr?.(line);
+    },
     atomsRoundtripI64: value => value,
   });
   function requireOpen() {
@@ -115,11 +133,13 @@ export async function bootPHP(createModule, wasm, {onSync, onPark, print, printE
           const discarded = new Promise(resolve => { cancel = () => resolve(false); });
           ok = await Promise.race([module.Asyncify.whenDone(), discarded]);
         }
-        if (closed || !ok) return {exitCode: 255};
+        if (closed || !ok) return {exitCode: 255, errors: stderr};
         closed = true;
         module._zend_destroy_file_handle(file);
         module._php_embed_shutdown();
-        return {exitCode: 0};
+        // Closing MEMFS flushes the last stdout/stderr line, including text without a newline.
+        fs.quit();
+        return {exitCode: 0, errors: stderr};
       } finally {
         closed = true;
         cancel = null;

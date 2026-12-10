@@ -1,0 +1,184 @@
+name: PHP Wasm qualification
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      package_revision:
+        description: Generate proposed pins for this atoms package revision
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: Prepare PHP ${{ matrix.php }} interpreter
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    env:
+      SERIES: ${{ matrix.php }}
+      RECIPE: cloudflare/php-wasm-build
+      COMPARE_FROM: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - &recipe-digest
+        name: Check the selected package inputs
+        id: recipe
+        run: python3 -B "$RECIPE/ci-inputs.py" "$SERIES" >> "$GITHUB_OUTPUT"
+      - name: Restore the previously reproduced package
+        id: qualified
+        if: steps.recipe.outputs.changed == 'false'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/packed
+          key: &package-key qualified-${{ matrix.php }}-${{ steps.recipe.outputs.digest }}
+      - name: Fetch the previously qualified archive on a cold cache
+        id: reuse
+        if: steps.qualified.outputs.cache-hit != 'true' && steps.recipe.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$RECIPE/ci-fetch-package.sh" "$SERIES" "$RUNNER_TEMP/packed"
+      - name: Install the host library required by bindgen
+        if: &compile steps.qualified.outputs.cache-hit != 'true' && steps.reuse.outcome == 'skipped'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "$(jq -r .libclang.package "$RECIPE/rust/tools.lock.json")"
+      - name: Fetch verified inputs, compile offline and archive the corresponding source
+        if: *compile
+        run: |
+          python3 -B "$RECIPE/build.py" fetch --php "$SERIES" "$RUNNER_TEMP/inputs"
+          python3 -B "$RECIPE/build.py" build --php "$SERIES" "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/output"
+          python3 -B "$RECIPE/source-bundle.py" --php "$SERIES" "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/output"
+          python3 -B "$RECIPE/source-bundle.py" verify "$RUNNER_TEMP/output"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-build-${{ matrix.php }}
+          path: ${{ (steps.qualified.outputs.cache-hit == 'true' || steps.reuse.outcome == 'success') && format('{0}/packed', runner.temp) || format('{0}/output', runner.temp) }}
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  reproduce:
+    name: Verify PHP ${{ matrix.php }} package
+    needs: build
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    env:
+      SERIES: ${{ matrix.php }}
+      RECIPE: cloudflare/php-wasm-build
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.11.1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-build-${{ matrix.php }}
+          path: ${{ runner.temp }}/first
+      - name: Identify a previously reproduced package
+        id: cached
+        run: |
+          if [[ -f "$RUNNER_TEMP/first/interpreter.json" ]]; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            mv "$RUNNER_TEMP/first" "$RUNNER_TEMP/packed"
+          fi
+      - name: Audit the first archive and unpack its build tree
+        if: steps.cached.outputs.hit != 'true'
+        run: |
+          python3 -B "$RECIPE/source-bundle.py" --php "$SERIES" verify "$RUNNER_TEMP/first"
+          mkdir "$RUNNER_TEMP/source"
+          tar -xzf "$RUNNER_TEMP/first/corresponding-source.tar.gz" -C "$RUNNER_TEMP/source"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "$(jq -r .libclang.package "$RECIPE/rust/tools.lock.json")"
+      - name: Rebuild offline on the second runner
+        if: steps.cached.outputs.hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/source/php-wasm-build"
+          inputs="$RUNNER_TEMP/source/inputs"
+          python3 -B "$src/build.py" fetch --php "$SERIES" "$inputs"
+          python3 -B "$src/build.py" build --php "$SERIES" "$inputs" "$RUNNER_TEMP/second"
+          python3 -B "$src/source-bundle.py" --php "$SERIES" "$inputs" "$RUNNER_TEMP/second"
+          diff -qr "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
+      - name: Compare npm archives from the two builds
+        if: steps.cached.outputs.hit != 'true'
+        env:
+          REVISION: ${{ inputs.package_revision || '' }}
+        run: |
+          version=$(jq -r .version "$RECIPE/targets/$SERIES/candidate.json")
+          if [[ -n "$REVISION" ]]; then
+            [[ "$REVISION" =~ ^[1-9][0-9]*$ ]]
+            version="$(jq -r .php "$RUNNER_TEMP/first/build-metadata.json")-atoms.$REVISION"
+          fi
+          node "$RECIPE/pack.mjs" "$RUNNER_TEMP/first" "$RUNNER_TEMP/second/build-metadata.json" "$version" "$RUNNER_TEMP/packed"
+          node "$RUNNER_TEMP/source/php-wasm-build/pack.mjs" "$RUNNER_TEMP/second" "$RUNNER_TEMP/first/build-metadata.json" "$version" "$RUNNER_TEMP/repacked"
+          diff -qr "$RUNNER_TEMP/packed" "$RUNNER_TEMP/repacked"
+      - name: Match the reviewed release pin
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_revision }}
+        run: |
+          pin="$RECIPE/targets/$SERIES/candidate.json"
+          cmp "$pin" "$RUNNER_TEMP/packed/interpreter.json"
+          archive=("$RUNNER_TEMP/packed/"*.tgz)
+          test "${#archive[@]}" -eq 1
+          test "$(stat -c %s "$archive")" = "$(jq -r .packedBytes "$pin")"
+          test "$(sha256sum "$archive" | cut -d' ' -f1)" = "$(jq -r .sha256 "$pin")"
+          test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$(jq -r .integrity "$pin")"
+      - name: Boot the packed interpreter with artifact requests disabled
+        run: |
+          pkg="$RUNNER_TEMP/package"
+          mkdir "$pkg"
+          tar -xzf "$RUNNER_TEMP/packed/"*.tgz --strip-components=1 -C "$pkg"
+          python3 -B "$RECIPE/source-bundle.py" --php "$SERIES" verify "$pkg"
+          cp "$pkg/"{components.json,THIRD_PARTY_NOTICES.txt,build-metadata.json} "$RUNNER_TEMP/packed/"
+          pin="$RUNNER_TEMP/packed/interpreter.json"
+          node "$RECIPE/inspect.mjs" cloudflare/worker "$pkg/$(jq -r .glue.path "$pin")" \
+            "$(jq -r '.version | split("-")[0]' "$pin")" > "$RUNNER_TEMP/packed/guest-capabilities.json"
+      - *recipe-digest
+      - name: Cache the verified package for CI
+        if: steps.cached.outputs.hit != 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push')
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/packed
+          key: *package-key
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pin-${{ matrix.php }}
+          path: ${{ runner.temp }}/packed/interpreter.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interpreter-${{ matrix.php }}
+          path: ${{ runner.temp }}/packed
+          compression-level: 0
+          if-no-files-found: error
+
+  sizes:
+    name: Interpreter package sizes
+    needs: reproduce
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pin-*
+          path: pins
+      - name: Record the download and unpacked size
+        run: |
+          echo '| Package | Download (bytes) | Unpacked (bytes) |' >> "$GITHUB_STEP_SUMMARY"
+          echo '| --- | ---: | ---: |' >> "$GITHUB_STEP_SUMMARY"
+          jq -sr '
+            (.[] | "| \(.package)@\(.version) | \(.packedBytes) | \(.unpackedBytes) |"),
+            "| Total | \(map(.packedBytes) | add) | \(map(.unpackedBytes) | add) |"
+          ' pins/pin-*/interpreter.json >> "$GITHUB_STEP_SUMMARY"

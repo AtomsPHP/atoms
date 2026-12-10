@@ -30,6 +30,7 @@ export class Probe {
     const php = await bootPHP(factory, wasm, {
       print: line => output.push(line),
       printErr: line => errors.push(line),
+      stderrMaxChars: 300,
       onSync: message => message === 'partial' ? 'x'.repeat(64000) : 'sync',
       onPark: (_message, wake) => queueMicrotask(() => wake('park')),
     });
@@ -60,7 +61,9 @@ export default {
       throw Error('PHP ABI probe failed');
     }
     const probe = await (await stub.fetch('http://probe/loader')).json();
-    if (probe.result.exitCode !== 0 || probe.output.length ||
+    if (probe.result.exitCode !== 255 || probe.result.errors.length !== 300 ||
+        !probe.result.errors.includes('Uncaught RuntimeException: loader failure') ||
+        !probe.result.errors.includes('Stack trace:') || probe.output.length ||
         probe.errors.filter(line => line.includes('loader warning')).length !== 1) {
       throw Error('Incorrect PHP loader diagnostics: ' + JSON.stringify(probe));
     }

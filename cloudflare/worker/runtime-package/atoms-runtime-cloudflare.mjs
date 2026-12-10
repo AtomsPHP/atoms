@@ -14,7 +14,6 @@
  */
 
 import {
-	constants,
 	copyFileSync,
 	existsSync,
 	lstatSync,
@@ -26,6 +25,7 @@ import {
 	rmdirSync,
 	rmSync,
 	unlinkSync,
+	writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,8 +43,8 @@ const RUNTIME_STAMP = 'atoms-runtime.json';
 const TEMPLATE_RENAMES = { gitignore: '.gitignore' };
 
 function usage() {
-	console.error('Usage: atoms-runtime-cloudflare init <target-directory>');
-	console.error('       atoms-runtime-cloudflare upgrade <target-directory>');
+	console.error('Usage: atoms-runtime-cloudflare init <target-directory> [--php <minor|all>]');
+	console.error('       atoms-runtime-cloudflare upgrade <target-directory> [--php <minor|all>]');
 }
 
 function filesUnder(root, prefix = '') {
@@ -73,11 +73,42 @@ function readStamp(directory, describe) {
 	return stamp;
 }
 
-/** The template as a map of scaffolded path → template file. */
-function templateFiles() {
+function readJson(path) {
+	return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function interpreterSelection(target, requested, previous = null) {
+	if (requested !== undefined) return requested;
+	// Earlier stamps and explicit all-minor installs support saved bundles for every minor.
+	if (previous && previous.php === undefined) return 'all';
+	const project = join(dirname(target), 'atoms.json');
+	if (existsSync(project)) return readJson(project).php ?? '8.3';
+	return previous?.php ?? '8.3';
+}
+
+/** Template paths, with the selected release pins and npm manifests rendered in memory. */
+function templateFiles(series) {
 	const files = new Map();
 	for (const file of filesUnder(templateRoot)) {
 		files.set(TEMPLATE_RENAMES[file] ?? file, join(templateRoot, file));
+	}
+	if (series === 'all') return files;
+
+	const pins = readJson(files.get('release/interpreters.json'));
+	if (typeof series !== 'string' || !Object.hasOwn(pins, series)) {
+		throw new Error(`atoms: unsupported PHP version ${JSON.stringify(series)}. Choose ${Object.keys(pins).join(', ')}.`);
+	}
+	const manifest = readJson(files.get('package.json'));
+	const lock = readJson(files.get('package-lock.json'));
+	for (const [minor, pin] of Object.entries(pins)) {
+		if (minor === series) continue;
+		delete manifest.dependencies[pin.package];
+		delete lock.packages['node_modules/' + pin.package];
+	}
+	lock.packages[''].dependencies = manifest.dependencies;
+	const stamp = { ...readJson(files.get(RUNTIME_STAMP)), php: series };
+	for (const [path, data] of [['package.json', manifest], ['package-lock.json', lock], [RUNTIME_STAMP, stamp]]) {
+		files.set(path, Buffer.from(JSON.stringify(data, null, 2) + '\n'));
 	}
 	return files;
 }
@@ -85,14 +116,15 @@ function templateFiles() {
 function copyInto(target, relative, source) {
 	const destination = join(target, relative);
 	mkdirSync(dirname(destination), { recursive: true });
-	copyFileSync(source, destination);
+	if (Buffer.isBuffer(source)) writeFileSync(destination, source);
+	else copyFileSync(source, destination);
 }
 
 // ---------------------------------------------------------------------------
 // init
 // ---------------------------------------------------------------------------
 
-function scaffold(targetArg) {
+function scaffold(targetArg, php) {
 	const target = resolve(targetArg);
 	const targetExists = existsSync(target);
 	if (targetExists) {
@@ -111,10 +143,8 @@ function scaffold(targetArg) {
 	const staging = mkdtempSync(join(dirname(target), '.atoms-runtime-'));
 
 	try {
-		for (const [destination, source] of templateFiles()) {
-			const output = join(staging, destination);
-			mkdirSync(dirname(output), { recursive: true });
-			copyFileSync(source, output, constants.COPYFILE_EXCL);
+		for (const [destination, source] of templateFiles(interpreterSelection(target, php))) {
+			copyInto(staging, destination, source);
 		}
 		if (targetExists) rmdirSync(target);
 		renameSync(staging, target);
@@ -136,7 +166,7 @@ function scaffold(targetArg) {
 
 /**
  * Every write comes from this package's template. The committed stamp is
- * read for one thing: the list of files the previous release owned, so the
+ * read for the install selection and the list of files the previous release owned, so the
  * ones absent from this release can be removed — and removal is confined to
  * a plain file at a canonical relative path under the directory.
  *
@@ -144,7 +174,7 @@ function scaffold(targetArg) {
  * so an upgrade that fails part-way leaves the old version in place and the
  * CLI still refusing to deploy the half-moved tree.
  */
-function upgrade(targetArg) {
+function upgrade(targetArg, php) {
 	const target = resolve(targetArg);
 	if (!existsSync(target) || !lstatSync(target).isDirectory()) {
 		throw new Error(`atoms: upgrade target is not a directory: ${target}`);
@@ -161,7 +191,7 @@ function upgrade(targetArg) {
 	}
 
 	const next = readStamp(templateRoot, 'the template stamp');
-	const template = templateFiles();
+	const template = templateFiles(interpreterSelection(target, php, previous));
 	const written = [];
 	const removed = [];
 	const leftAlone = [];
@@ -234,14 +264,14 @@ function pruneEmptyDirectories(root, dir) {
 // ---------------------------------------------------------------------------
 
 const [command, target, ...extra] = process.argv.slice(2);
-if (!['init', 'upgrade'].includes(command) || !target || extra.length !== 0) {
+if (!['init', 'upgrade'].includes(command) || !target || (extra.length !== 0 && !(extra.length === 2 && extra[0] === '--php'))) {
 	usage();
 	process.exit(2);
 }
 
 try {
-	if (command === 'init') scaffold(target);
-	else upgrade(target);
+	if (command === 'init') scaffold(target, extra[1]);
+	else upgrade(target, extra[1]);
 } catch (error) {
 	console.error(error instanceof Error ? error.message : String(error));
 	process.exit(1);

@@ -16,3 +16,11 @@ foreach (['!' => 'sync', '~' => 'park'] as $tag => $expected) {
 }
 
 trigger_error('loader warning', E_USER_WARNING);
+function failWithTrace(int $depth): never
+{
+    if ($depth > 0) {
+        failWithTrace($depth - 1);
+    }
+    throw new RuntimeException('loader failure');
+}
+failWithTrace(30);
