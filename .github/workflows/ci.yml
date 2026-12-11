@@ -324,7 +324,7 @@ jobs:
               symfony/http-foundation:6.4.* symfony/http-kernel:6.4.* symfony/routing:6.4.*
               symfony/console:6.4.* symfony/filesystem:6.4.* symfony/process:6.4.*
               doctrine/doctrine-bundle:^2.13 doctrine/dbal:^3.10
-              predis/predis:^2.2 colinodell/json5:^2.3
+              predis/predis:^3.7.1 colinodell/json5:^2.3
               psr/container:^1.1 psr/http-message:^1.1 psr/log:^2.0 guzzlehttp/guzzle:^7
               phpunit/phpunit:^10.5
             suites: client,symfony,cli,testing
@@ -383,7 +383,7 @@ jobs:
           composer remove --dev --no-update atoms/symfony symfony/framework-bundle symfony/messenger \
             doctrine/dbal doctrine/doctrine-bundle doctrine/doctrine-migrations-bundle doctrine/migrations
           composer require --dev --no-update 'symfony/console:^8' 'symfony/filesystem:^8' 'symfony/process:^8' \
-            'orchestra/testbench:^11' 'phpunit/phpunit:^12.0' 'predis/predis:^2.3'
+            'orchestra/testbench:^11' 'phpunit/phpunit:^12.0' 'predis/predis:^3.7.1'
           composer update --minimal-changes --no-interaction --no-progress
       - run: composer check-platform-reqs
       - run: composer test -- --testsuite=cli,laravel,testing
