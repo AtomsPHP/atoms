@@ -128,6 +128,14 @@ fn stage(worker: &Path, artifacts: &[PathBuf], php: Option<PathBuf>) -> Result<(
     for path in artifacts {
         let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
         let guest = artifact::unpack(&bytes)?;
+        if guest.descriptor.guest_profile == artifact::GuestProfile::TinyGoReactorV1 {
+            let profile = fs::read_to_string(worker.join("release/tinygo-reactor"))
+                .context("Worker has no TinyGo reactor capability")?;
+            ensure!(
+                profile.trim() == "1",
+                "Worker does not support TinyGo reactor profile 1"
+            );
+        }
         let name = guest.descriptor.name.clone();
         ensure!(
             !types.contains_key(&name) && !php_types.contains(&name),

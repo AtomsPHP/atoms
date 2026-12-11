@@ -69,6 +69,30 @@ capabilities at the guest boundary.
 | imported `atoms.sync` | (i32,i32) → i64 | Synchronous operation through the shared host bridge |
 | imported `atoms.transaction` | (i32) → i32 | Run the trampoline inside a storage transaction |
 
+**TinyGo reactor profile 1.** A guest built with TinyGo
+0.45.0 can opt into the `tinygo-reactor-v1` profile using `guest_profile` in
+the descriptor. For this profile the packager requires the initializer
+`_initialize: () -> ()` and accepts the compiler’s optional math and Asyncify exports. `fminimum` and `fmaximum` take two f64s and return an f64.
+Their f-suffixed equivalents take and return f32s. The optional
+`asyncify_start_unwind` and `asyncify_start_rewind` take one i32 pointer
+and return nothing. The stop functions `asyncify_stop_unwind` and
+`asyncify_stop_rewind` take and return nothing. `asyncify_get_state` takes
+no argument and returns i32. These compiler exports receive no host calls.
+The SDK runs domain code on a Go goroutine and hands the pending request to
+the active ABI call through a channel. Poll resumes the same goroutine with
+one reply, preserving local state across as many steps as the turn permits.
+Each Go turn receives a new receiver and context. Overlapping host calls each
+own a reply channel, and the host services them one at a time. Returning from a
+handler closes the context, including for outstanding goroutines. Store data
+needed across turns in the Atom's SQLite database. All other export signatures,
+the import allowlist, the single wasm32 memory, the ban on a start section
+and the embedded-descriptor check still apply. Each instance calls
+`_initialize()` exactly once before checking `atoms_abi() == 1` or allocating
+its first buffer. The version function can include the compiler's initializer
+guard. During initialization, host operations require an active turn and
+therefore fail. Staging requires a Worker with `release/tinygo-reactor` set
+to `1`. Omitting the profile selects the released Rust rules.
+
 The table defines the ABI’s import and export allowlists. Time, randomness,
 network, filesystem, WASI and raw Worker bindings have no ambient import.
 Arguments are UTF-8 JSON buffers borrowed for the duration of the call.
@@ -100,7 +124,7 @@ and host limits apply. A Rust domain error returns `atom_exception` with the
 stable class `atoms_guest::Error` and keeps the instance warm. When a guest
 propagates a callback, dispatch or outbound HTTP failure from the host, the
 response retains the operation's error code with `retryable: false`.
-Unrecognized guest codes map to `atom_exception`.
+Unrecognized guest codes map to `atom_exception` with class `atoms_guest::Error` for Rust and `atoms_go.Error` for the TinyGo profile.
 Only a host-confirmed deadline can produce `turn_deadline_exceeded`. A malformed
 int64 tag anywhere in a guest result is an `internal` error. A trap discards the
 instance. Its open transaction rolls back. Previously committed writes survive
