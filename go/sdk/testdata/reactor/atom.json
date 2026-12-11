@@ -6,11 +6,13 @@
     "concurrent": {"args":[],"result":"int"},
     "saveContext": {"args":[],"result":"null"},
     "usePrevious": {"args":[],"result":"null"},
+    "setWake":{"args":["int"],"result":"null"},
+    "wakes":{"args":[],"result":"int"},
     "run": {"args":["int"],"result":"int"},
     "failure": {"args":[],"result":"null"},
     "txAwait": {"args":[],"result":"null"}
   },
-  "capabilities": ["sql","app","jobs","http"],
-  "websocket": false,
-  "migrations": []
+  "capabilities": ["sql","app","jobs","http","timers","websocket"],
+  "websocket": true,
+  "migrations": ["migrations/001_wakes.sql"]
 }

@@ -52,6 +52,20 @@ The native adapter targets the published `laravel-rust = 0.1.1` crate. The app i
 
 The native adapter, guest SDK and packager have local crate version 0.1.0. These stages are available from the workspace. Cargo publication and a numbered platform release are separate release decisions. The [consumer quickstart](../rust/README.md) includes the tested toolchain and reproduction commands.
 
+## Laravel for Go
+
+The native adapter targets `go.laravel.com` v0.3.0. Add `laravelatoms.Package{}` to the starter's `laravel.Options.Packages`. A handler resolves the client with `laravelatoms.From(r)` and calls a generated handle. Each guest and its typed contract live in the application module. The [consumer quickstart](../go/README.md) includes the release tools and a native counter route.
+
+An invocation retries a failed dial or a retryable Worker error. If the response is lost or the attempt times out after sending the request, the Go client returns a non-retryable transport error because the turn may already have committed. Set a deadline on the caller's context to bound the total time spent on attempts and `Retry-After` waits.
+
+| Capability | Implementation | Verification |
+| --- | --- | --- |
+| Typed invocation, destruction and WebSocket tickets | Framework-independent Go client and generated handles, derived bearer, local ticket signing | Client and wire tests cover error envelopes, retry rules, integer precision and the shared ticket fixture |
+| Signed methods and queue callbacks | Laravel bare route, explicit method allowlist and typed `QueueJob` registration, current and previous signing keys | PHP callback case table at the Go route and independent SQLite nonce claims |
+| SQLite and transactions | Guest SDK and native harness, SQLite-backed Durable Object | Concurrent increments, independent IDs, rollback after errors and traps, exact signed integers, observed eviction and warm memory |
+| App calls, buffered jobs, HTTP, alarms and sockets | TinyGo 0.45.0 with the versioned `tinygo-reactor-v1` profile | Real workerd verifies suspend/resume, callback order and rejection, socket hibernation and signed alarm delivery |
+| Build, stage, dev, deploy, status, secrets and rollback | Native Go CLI, shared static packager and pinned Wrangler | Candidate module installation, byte-identical builds, deploy dry-run and persisted SQLite after rollback |
+
 ## Callback replay storage
 
 Laravel and Symfony ship Redis and database stores configured through

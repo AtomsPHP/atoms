@@ -10,7 +10,7 @@ export default defineConfig({
         src: './src/assets/atoms-icon.svg',
       },
       favicon: '/favicon-32.png',
-      description: 'Persistent PHP and Rust objects, deployed to your own Cloudflare account.',
+      description: 'Persistent PHP, Rust and Go objects, deployed to your own Cloudflare account.',
       customCss: ['./src/styles/custom.css'],
       head: [
         { tag: 'link', attrs: { rel: 'icon', href: '/atoms-icon.svg', type: 'image/svg+xml' } },
@@ -31,6 +31,7 @@ export default defineConfig({
           { label: 'Overview', slug: 'index' },
           { label: 'Install', slug: 'getting-started/install' },
           { label: 'Laravel quickstart', slug: 'getting-started/laravel' },
+          { label: 'Laravel for Go quickstart', link: 'https://github.com/AtomsPHP/atoms/blob/main/go/README.md' },
           { label: 'Laravel for Rust quickstart', slug: 'getting-started/laravel-rust' },
           { label: 'Symfony quickstart', slug: 'getting-started/symfony' },
           { label: 'Plain PHP quickstart', slug: 'getting-started/plain-php' },
