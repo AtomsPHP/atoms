@@ -3,8 +3,8 @@ module example.com/atoms-counter
 go 1.27.0
 
 require (
-	github.com/AtomsPHP/atoms/go v0.0.0-20261210055411-2c64c4f4f24d
-	github.com/AtomsPHP/atoms/go/laravel v0.0.0-20261210055411-2c64c4f4f24d
+	github.com/AtomsPHP/atoms/go v0.13.0
+	github.com/AtomsPHP/atoms/go/laravel v0.13.0
 	go.laravel.com v0.3.0
 )
 
